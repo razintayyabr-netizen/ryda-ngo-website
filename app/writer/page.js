@@ -111,6 +111,18 @@ const rawHTML = `
           </div>
         </div>
 
+        <!-- Cloud Draft Sync Banner (Mobile <-> Desktop) -->
+        <div class="cloud-draft-banner" id="cloud-draft-banner" hidden>
+          <div class="cloud-draft-info">
+            <span class="cloud-draft-badge">☁️ Cloud Draft Available</span>
+            <span id="cloud-draft-desc"></span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="load-cloud-draft-btn">Load Draft Here</button>
+            <button type="button" class="btn btn-ghost-dark btn-sm" id="dismiss-cloud-draft-btn">Dismiss</button>
+          </div>
+        </div>
+
         <!-- Active Edit Banner -->
         <div class="editing-banner" id="editing-banner" hidden>
           <div class="editing-banner-left">
@@ -179,6 +191,7 @@ const rawHTML = `
                 <div class="editor-meta-pills">
                   <span class="editor-stat-pill" id="editor-word-count">0 words · 1 min read</span>
                   <span class="editor-save-pill" id="editor-save-status">Draft auto-saved</span>
+                  <button type="button" class="editor-sync-pill" id="sync-cloud-now-btn" title="Save draft to Cloud so you can continue on Desktop or Mobile">☁️ Sync to Cloud</button>
                 </div>
               </div>
               

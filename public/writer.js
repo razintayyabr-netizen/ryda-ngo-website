@@ -11,7 +11,13 @@ const DRAFT_KEY = "ryda_writer_draft";
 const VALID_TOKEN = "RYDA5555";
 
 // ─── State ────────────────────────────────────────────────
-let writerToken = typeof sessionStorage !== "undefined" ? (sessionStorage.getItem(TOKEN_KEY) || "") : "";
+let writerToken = (() => {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+})();
 let allPosts = [];
 let allInquiries = [];
 let postViewMap = {};
@@ -135,6 +141,13 @@ const repairBrokenBtn   = document.getElementById("repair-broken-btn");
 const optimizeExistingBtn = document.getElementById("optimize-existing-btn");
 const adminStorageFb    = document.getElementById("admin-storage-feedback");
 const adminBrokenPosts  = document.getElementById("admin-broken-posts");
+const cloudDraftBanner  = document.getElementById("cloud-draft-banner");
+const cloudDraftDesc    = document.getElementById("cloud-draft-desc");
+const loadCloudDraftBtn = document.getElementById("load-cloud-draft-btn");
+const dismissCloudBtn   = document.getElementById("dismiss-cloud-draft-btn");
+const syncCloudNowBtn   = document.getElementById("sync-cloud-now-btn");
+let cloudDraftTimer     = null;
+let pendingCloudDraft   = null;
 
 // ─── Auth ─────────────────────────────────────────────────
 function showDashboard() {
@@ -148,6 +161,7 @@ function showDashboard() {
   }
   switchPanel("new-post");
   restoreDraft();
+  checkCloudDraft();
   fetchInquiriesCount();
 }
 
@@ -162,6 +176,7 @@ function showLogin() {
   }
   writerToken = "";
   try { sessionStorage.removeItem(TOKEN_KEY); } catch {}
+  try { localStorage.removeItem(TOKEN_KEY); } catch {}
 }
 
 async function verifyToken(token) {
@@ -213,6 +228,7 @@ if (loginForm) {
     if (ok) {
       writerToken = token;
       try { sessionStorage.setItem(TOKEN_KEY, token); } catch {}
+      try { localStorage.setItem(TOKEN_KEY, token); } catch {}
       showDashboard();
     } else {
       loginError.hidden = false;
@@ -347,6 +363,63 @@ if (quickAddPhotoBtn) {
   quickAddPhotoBtn.addEventListener("click", () => openInlinePhotoModal({ preferCursor: true }));
 }
 
+function normalizeLooseEditorNodes(preserveRange = null) {
+  if (!richEditor) return preserveRange;
+  // Convert any bare text / inline nodes directly under #f-content into <p> blocks
+  const children = Array.from(richEditor.childNodes);
+  let hasLoose = children.some(n =>
+    (n.nodeType === 3 && n.textContent.trim().length > 0) ||
+    (n.nodeType === 1 && /^(BR|SPAN|B|STRONG|I|EM|U|A)$/i.test(n.tagName))
+  );
+  if (!hasLoose) return preserveRange;
+
+  let caretInfo = null;
+  if (preserveRange && richEditor.contains(preserveRange.startContainer)) {
+    caretInfo = { node: preserveRange.startContainer, offset: preserveRange.startOffset };
+  }
+
+  let currentP = null;
+  children.forEach(node => {
+    const isBlock = node.nodeType === 1 && /^(P|DIV|H1|H2|H3|H4|UL|OL|BLOCKQUOTE|FIGURE|HR)$/i.test(node.tagName);
+    if (isBlock) {
+      currentP = null;
+      return;
+    }
+    if (node.nodeType === 1 && node.tagName === "BR") {
+      // A <br> between inline runs starts a new paragraph
+      if (currentP) {
+        currentP = null;
+      }
+      richEditor.removeChild(node);
+      return;
+    }
+    if (node.nodeType === 3 && !node.textContent.replace(/\u00a0/g, " ").trim()) {
+      if (!currentP) {
+        richEditor.removeChild(node);
+        return;
+      }
+    }
+    if (!currentP) {
+      currentP = document.createElement("p");
+      richEditor.insertBefore(currentP, node);
+    }
+    currentP.appendChild(node);
+  });
+
+  if (caretInfo && richEditor.contains(caretInfo.node)) {
+    try {
+      const r = document.createRange();
+      r.setStart(caretInfo.node, caretInfo.offset);
+      r.collapse(true);
+      const sel = window.getSelection();
+      if (sel) { sel.removeAllRanges(); sel.addRange(r); }
+      savedRange = r.cloneRange();
+      return r;
+    } catch {}
+  }
+  return preserveRange;
+}
+
 function insertHTMLAtCursor(html, splitCurrentBlock = false) {
   if (!richEditor) return;
 
@@ -367,6 +440,10 @@ function insertHTMLAtCursor(html, splitCurrentBlock = false) {
       sel.removeAllRanges();
       sel.addRange(range);
     }
+  }
+
+  if (splitCurrentBlock && range) {
+    range = normalizeLooseEditorNodes(range) || range;
   }
 
   // If splitting a paragraph/div block (e.g. inserting a photo or quote mid-paragraph)
@@ -714,6 +791,7 @@ function renderIpmGallery() {
 
 function getEditorParagraphBlocks() {
   if (!richEditor) return [];
+  normalizeLooseEditorNodes();
   return Array.from(richEditor.children).filter(el => {
     if (el.matches("figure, .inline-fig-controls")) return false;
     const txt = (el.textContent || "").replace(/\u00a0/g, " ").trim();
@@ -1120,31 +1198,54 @@ if (richEditor) {
   richEditor.addEventListener("input", () => { saveEditorSelection(); syncHidden(); saveDraft(); });
   richEditor.addEventListener("keyup", () => { saveEditorSelection(); updateToolbarState(); });
   richEditor.addEventListener("mouseup", () => { saveEditorSelection(); updateToolbarState(); });
+  richEditor.addEventListener("touchend", () => { setTimeout(saveEditorSelection, 20); });
   richEditor.addEventListener("focus", saveEditorSelection);
   richEditor.addEventListener("blur", saveEditorSelection);
   richEditor.addEventListener("keydown", e => {
     if (e.key === "Tab") { e.preventDefault(); document.execCommand("insertText", false, "    "); }
   });
 
-  // Direct image paste inside rich editor
+  // Direct image paste inside rich editor (handles file paste AND HTML data:image paste)
   richEditor.addEventListener("paste", async e => {
     const items = Array.from(e.clipboardData?.items || []);
     const imgItem = items.find(it => it.type && it.type.startsWith("image/"));
-    if (!imgItem) return;
-    e.preventDefault();
-    saveEditorSelection();
-    const file = imgItem.getAsFile();
-    if (!file) return;
-    showUploadStatus("↑ Uploading pasted photo...", "loading");
-    try {
-      const url = await uploadSingleInlineFile(file);
-      if (url) {
-        insertInlinePhotoIntoBody(url, "", "");
-        showUploadStatus("✓ Pasted photo inserted at cursor! Click '✏️ Edit Caption & Size' to add a caption.", "success");
+    if (imgItem) {
+      e.preventDefault();
+      saveEditorSelection();
+      const file = imgItem.getAsFile();
+      if (!file) return;
+      showUploadStatus("↑ Uploading pasted photo...", "loading");
+      try {
+        const url = await uploadSingleInlineFile(file);
+        if (url) {
+          insertInlinePhotoIntoBody(url, "", "");
+          showUploadStatus("✓ Pasted photo inserted at cursor! Click '✏️ Edit Caption & Size' to add a caption.", "success");
+        }
+      } catch (err) {
+        showUploadStatus("✗ " + (err.message || "Paste upload failed"), "error");
       }
-    } catch (err) {
-      showUploadStatus("✗ " + (err.message || "Paste upload failed"), "error");
+      return;
     }
+
+    // After rich-HTML paste, automatically convert any pasted data:image/... into cloud-hosted URLs
+    setTimeout(async () => {
+      if (!richEditor) return;
+      const dataImgs = Array.from(richEditor.querySelectorAll('img[src^="data:image/"]'));
+      if (!dataImgs.length) return;
+      showUploadStatus(`↑ Uploading ${dataImgs.length} pasted image(s) to cloud...`, "loading");
+      for (const im of dataImgs) {
+        try {
+          const resData = await fetch(im.src);
+          const blob = await resData.blob();
+          const f = new File([blob], "pasted-photo.jpg", { type: blob.type || "image/jpeg" });
+          const url = await uploadSingleInlineFile(f);
+          if (url) im.src = url;
+        } catch {}
+      }
+      syncHidden();
+      saveDraft();
+      showUploadStatus("✓ Pasted image(s) saved to cloud storage", "success");
+    }, 80);
   });
 
   // Direct image drag-and-drop inside rich editor at drop point
@@ -1396,28 +1497,115 @@ function updateEditorWordCount() {
   editorWordCount.textContent = `${words.toLocaleString("en-US")} word${words === 1 ? "" : "s"} · ${mins} min read`;
 }
 
-function saveDraft() {
+function buildCurrentDraftObj() {
+  if (!postForm) return null;
+  const fd = new FormData(postForm);
+  const isMob = typeof navigator !== "undefined" && /mobi|android|iphone|ipad/i.test(navigator.userAgent || "");
+  return {
+    editingPostId,
+    title: fd.get("title") || "",
+    category: fd.get("category") || "",
+    author: fd.get("author") || "",
+    summary: fd.get("summary") || "",
+    featured_image: uploadedImages[0]?.url || "",
+    images: uploadedImages,
+    tags: fd.get("tags") || "",
+    content_html: getCleanEditorHTML(),
+    device: isMob ? "Mobile" : "Desktop",
+    updatedAt: Date.now(),
+  };
+}
+
+function hasDraftContent(d) {
+  if (!d) return false;
+  const cleanHtml = (d.content_html || "").replace(/<[^>]*>/g, "").trim();
+  return !!(
+    (d.title && d.title.trim()) ||
+    (d.summary && d.summary.trim()) ||
+    cleanHtml ||
+    (Array.isArray(d.images) && d.images.length > 0)
+  );
+}
+
+async function syncDraftToCloud(immediate = false) {
+  if (!writerToken || !postForm) return;
+  const draft = buildCurrentDraftObj();
+  if (!hasDraftContent(draft)) return;
+  try {
+    if (syncCloudNowBtn && immediate) syncCloudNowBtn.textContent = "☁️ Syncing…";
+    const res = await fetch("/api/drafts", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "x-writer-token": writerToken,
+      },
+      body: JSON.stringify(draft),
+    });
+    if (res.ok && editorSaveStatus) {
+      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      editorSaveStatus.textContent = `☁️ Cloud saved ${now}`;
+    }
+    if (syncCloudNowBtn && immediate) {
+      syncCloudNowBtn.textContent = "✓ Synced to Cloud";
+      setTimeout(() => { syncCloudNowBtn.textContent = "☁️ Sync to Cloud"; }, 1800);
+    }
+  } catch {
+    if (syncCloudNowBtn && immediate) syncCloudNowBtn.textContent = "☁️ Sync to Cloud";
+  }
+}
+
+function saveDraft(syncNow = false) {
   if (!postForm) return;
   try {
-    const fd = new FormData(postForm);
-    const draft = {
-      editingPostId,
-      title: fd.get("title") || "",
-      category: fd.get("category") || "",
-      author: fd.get("author") || "",
-      summary: fd.get("summary") || "",
-      featured_image: uploadedImages[0]?.url || "",
-      images: uploadedImages,
-      tags: fd.get("tags") || "",
-      content_html: getCleanEditorHTML(),
-    };
+    const draft = buildCurrentDraftObj();
     localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     if (editorSaveStatus) {
       const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       editorSaveStatus.textContent = `✓ Saved ${now}`;
     }
     updateEditorWordCount();
+    if (syncNow) {
+      clearTimeout(cloudDraftTimer);
+      syncDraftToCloud(false);
+    } else if (hasDraftContent(draft)) {
+      clearTimeout(cloudDraftTimer);
+      cloudDraftTimer = setTimeout(() => syncDraftToCloud(false), 1400);
+    }
   } catch {}
+}
+
+function applyDraftObj(draft) {
+  if (!draft || !postForm) return;
+  editingPostId = draft.editingPostId || null;
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
+  set("f-title", draft.title);
+  set("f-author", draft.author || "RYDA Team");
+  set("f-summary", draft.summary);
+  set("f-tags", draft.tags);
+  if (draft.category) {
+    const sel = document.getElementById("f-category");
+    if (sel) sel.value = draft.category;
+  }
+  if (draft.images && Array.isArray(draft.images)) {
+    uploadedImages = draft.images.map(normalizeImageObj).filter(Boolean);
+  } else if (draft.featured_image) {
+    uploadedImages = [{ url: draft.featured_image, caption: "", credit: "" }];
+  } else {
+    uploadedImages = [];
+  }
+  renderGallery();
+  if (richEditor) {
+    richEditor.innerHTML = draft.content_html || "";
+    decorateInlineFigures();
+    syncHidden();
+  }
+  updateEditorWordCount();
+  charCountEls.forEach(el => updateCharCount(el));
+  if (editingPostId && publishBtnText) {
+    publishBtnText.textContent = "Update Post";
+  } else if (publishBtnText) {
+    publishBtnText.textContent = "Publish Post";
+  }
 }
 
 function restoreDraft() {
@@ -1425,39 +1613,74 @@ function restoreDraft() {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw || !postForm) return;
     const draft = JSON.parse(raw);
-    editingPostId = draft.editingPostId || null;
-    const set = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
-    set("f-title", draft.title);
-    set("f-author", draft.author);
-    set("f-summary", draft.summary);
-    set("f-tags", draft.tags);
-    if (draft.category) {
-      const sel = document.getElementById("f-category");
-      if (sel) sel.value = draft.category;
+    applyDraftObj(draft);
+  } catch {}
+}
+
+async function checkCloudDraft() {
+  if (!writerToken || editingPostId) return;
+  try {
+    const res = await fetch("/api/drafts", {
+      headers: { "x-writer-token": writerToken },
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const cloud = data?.draft;
+    if (!cloud || !hasDraftContent(cloud)) return;
+
+    const localRaw = localStorage.getItem(DRAFT_KEY);
+    const localDraft = localRaw ? JSON.parse(localRaw) : null;
+    const localHasContent = hasDraftContent(localDraft);
+
+    // If this device has no local draft (e.g. wrote on Mobile, opened Desktop), auto-load it!
+    if (!localHasContent) {
+      applyDraftObj(cloud);
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(cloud)); } catch {}
+      if (editorSaveStatus) {
+        editorSaveStatus.textContent = `☁️ Loaded from ${cloud.device || "Cloud"}`;
+      }
+      showFeedback(`☁️ Loaded your saved draft from ${cloud.device || "Cloud"}.`, "success");
+      return;
     }
-    if (draft.images && Array.isArray(draft.images)) {
-      uploadedImages = draft.images.map(normalizeImageObj).filter(Boolean);
-    } else if (draft.featured_image) {
-      uploadedImages = [{ url: draft.featured_image, caption: "", credit: "" }];
-    }
-    renderGallery();
-    if (draft.content_html && richEditor) {
-      richEditor.innerHTML = draft.content_html;
-      decorateInlineFigures();
-      syncHidden();
-    }
-    updateEditorWordCount();
-    charCountEls.forEach(el => updateCharCount(el));
-    if (editingPostId && publishBtnText) {
-      publishBtnText.textContent = "Update Post";
+
+    // Otherwise if cloud draft is newer and differs from local, offer 1-click load
+    const localTs = Number(localDraft?.updatedAt || 0);
+    const cloudTs = Number(cloud.updatedAt || 0);
+    if (cloudTs > localTs + 3000 && cloud.content_html !== localDraft?.content_html) {
+      pendingCloudDraft = cloud;
+      if (cloudDraftBanner && cloudDraftDesc) {
+        const when = cloudTs ? new Date(cloudTs).toLocaleString() : "recently";
+        cloudDraftDesc.textContent = `"${cloud.title || "(Untitled)"}" saved from ${cloud.device || "another device"} (${when})`;
+        cloudDraftBanner.hidden = false;
+      }
     }
   } catch {}
 }
 
+if (loadCloudDraftBtn) {
+  loadCloudDraftBtn.addEventListener("click", () => {
+    if (!pendingCloudDraft) return;
+    applyDraftObj(pendingCloudDraft);
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(pendingCloudDraft)); } catch {}
+    if (cloudDraftBanner) cloudDraftBanner.hidden = true;
+    showFeedback(`☁️ Loaded cloud draft from ${pendingCloudDraft.device || "Cloud"}.`, "success");
+    pendingCloudDraft = null;
+  });
+}
+if (dismissCloudBtn) {
+  dismissCloudBtn.addEventListener("click", () => {
+    if (cloudDraftBanner) cloudDraftBanner.hidden = true;
+  });
+}
+if (syncCloudNowBtn) {
+  syncCloudNowBtn.addEventListener("click", () => syncDraftToCloud(true));
+}
+
 if (postForm) {
   postForm.querySelectorAll("input, textarea, select").forEach(el => {
-    el.addEventListener("input", saveDraft);
-    el.addEventListener("change", saveDraft);
+    el.addEventListener("input", () => saveDraft(false));
+    el.addEventListener("change", () => saveDraft(false));
   });
 }
 
@@ -1471,6 +1694,7 @@ function clearForm() {
   if (publishBtnText) publishBtnText.textContent = "Publish Post";
   if (editingBanner) editingBanner.hidden = true;
   if (editingBannerTitle) editingBannerTitle.textContent = "";
+  if (cloudDraftBanner) cloudDraftBanner.hidden = true;
   if (editorPanelHeading) editorPanelHeading.textContent = "Publish Story or Article";
   if (editorPanelSub) editorPanelSub.textContent = "Create rich articles, human stories, testimonies, statements, and field dispatches for the RYDA Newsroom.";
   if (richEditor) { richEditor.innerHTML = ""; syncHidden(); }
@@ -1478,6 +1702,9 @@ function clearForm() {
   if (isEditorPreview) togglePreview();
   charCountEls.forEach(el => updateCharCount(el));
   try { localStorage.removeItem(DRAFT_KEY); } catch {}
+  if (writerToken) {
+    fetch("/api/drafts", { method: "DELETE", headers: { "x-writer-token": writerToken } }).catch(() => {});
+  }
 }
 
 if (draftClear) draftClear.addEventListener("click", () => {
@@ -2304,9 +2531,9 @@ if (repairBrokenBtn) {
 // Protect mobile drafts when switching to camera/gallery app
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) saveDraft();
+    if (document.hidden) saveDraft(true);
   });
-  window.addEventListener("pagehide", saveDraft);
+  window.addEventListener("pagehide", () => saveDraft(true));
 }
 
 function downloadJsonFile(filename, data) {
