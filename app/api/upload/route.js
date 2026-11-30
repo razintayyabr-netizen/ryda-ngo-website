@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from 'redis';
+import { put } from '@vercel/blob';
 import { saveInMemoryImage } from '@/lib/imageStore';
 import { isValidWriterToken } from '@/lib/auth';
 
@@ -27,13 +28,13 @@ async function getRedis() {
   return redisPromise;
 }
 
-// Max image size: 6MB
+// Max image size: 6MB (client compresses phone photos down to ~150-300KB before upload)
 const MAX_SIZE = 6 * 1024 * 1024;
 
 export async function POST(request) {
   try {
     const formData = await request.formData();
-    const token = formData.get('token');
+    const token = formData.get('token') || request.headers.get('x-writer-token');
 
     if (!isValidWriterToken(token)) {
       return NextResponse.json({ error: 'Unauthorized: Invalid writer access token' }, { status: 401 });
@@ -49,39 +50,78 @@ export async function POST(request) {
       return NextResponse.json({ error: 'No files provided for upload.' }, { status: 400 });
     }
 
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
     const urls = [];
-    const r = await getRedis();
+    const hasBlobToken = !!process.env.BLOB_READ_WRITE_TOKEN;
+    const r = hasBlobToken ? null : await getRedis();
 
     for (const file of files) {
       if (typeof file === 'string') continue;
-      if (!allowedTypes.includes(file.type)) {
-        return NextResponse.json({ error: `File "${file.name}" has unsupported type. Only JPG, PNG, WebP, GIF allowed.` }, { status: 400 });
+      const mime = (file.type || 'image/jpeg').toLowerCase();
+      if (!allowedTypes.includes(mime)) {
+        return NextResponse.json(
+          { error: `File "${file.name}" has unsupported type (${mime}). Please upload JPG, PNG, WebP, or GIF.` },
+          { status: 400 }
+        );
       }
       if (file.size > MAX_SIZE) {
-        return NextResponse.json({ error: `File "${file.name}" exceeds 6MB limit.` }, { status: 400 });
+        return NextResponse.json(
+          { error: `File "${file.name}" exceeds 6MB limit.` },
+          { status: 400 }
+        );
+      }
+
+      const imgId = 'img-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+      const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : mime.includes('gif') ? 'gif' : 'jpg';
+
+      // 1. Prefer Vercel Blob CDN if configured (uses zero Redis memory)
+      if (hasBlobToken) {
+        try {
+          const blob = await put(`ryda/${imgId}.${ext}`, file, {
+            access: 'public',
+            contentType: mime,
+          });
+          urls.push(blob.url);
+          continue;
+        } catch (blobErr) {
+          console.warn('Vercel Blob upload failed, falling back to Redis:', blobErr?.message || blobErr);
+        }
       }
 
       const bytes = await file.arrayBuffer();
       const base64 = Buffer.from(bytes).toString('base64');
-      const dataUrl = `data:${file.type};base64,${base64}`;
+      const dataUrl = `data:${mime === 'image/jpg' ? 'image/jpeg' : mime};base64,${base64}`;
 
-      const imgId = 'img-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-
-      // Save to Redis if available
-      if (r) {
+      // 2. Save to Redis persistently (no 180-day auto-expiry so article photos stay live)
+      const redisClient = r || (await getRedis());
+      if (redisClient) {
         try {
-          await r.set(`ryda:image:${imgId}`, dataUrl);
-          await r.expire(`ryda:image:${imgId}`, 180 * 24 * 60 * 60); // 180 days
+          await redisClient.set(`ryda:image:${imgId}`, dataUrl);
         } catch (redisErr) {
-          console.warn('Redis write failed, using in-memory store:', redisErr);
-          saveInMemoryImage(imgId, dataUrl);
+          console.error('Redis image write failed:', redisErr?.message || redisErr);
+          const msg = String(redisErr?.message || '');
+          const isFull = /maxmemory|oom|quota|limit/i.test(msg);
+          return NextResponse.json(
+            {
+              error: isFull
+                ? 'Cloud image storage (Redis) is full! Go to Admin Tools & Backup -> "Clean Unused Images" to free space, or connect Vercel Blob.'
+                : `Cloud storage write failed: ${msg || 'Database error'}`,
+            },
+            { status: isFull ? 507 : 500 }
+          );
         }
       } else {
+        // Local dev without Redis configured
+        if (process.env.VERCEL) {
+          return NextResponse.json(
+            { error: 'No persistent cloud image storage is configured (REDIS_URL / BLOB_READ_WRITE_TOKEN missing).' },
+            { status: 500 }
+          );
+        }
         saveInMemoryImage(imgId, dataUrl);
       }
 
-      urls.push(`/api/image/${imgId}.jpg`);
+      urls.push(`/api/image/${imgId}.${ext}`);
     }
 
     return NextResponse.json({

@@ -225,7 +225,8 @@ const rawHTML = `
                 aria-label="Full story content"
                 data-placeholder="Write your article or human story here. Place your cursor anywhere — even in the middle of a paragraph — and click '📷 Add Photo Here' (or paste/drag an image) to insert a photo with caption right there..."></div>
               <div class="editor-inline-tip">
-                💡 <strong>Photo tip:</strong> Click anywhere inside your text (including the middle of a paragraph) and press <strong>📷 Add Photo Here</strong>, or drag/paste a photo directly into the editor.
+                <span>💡 <strong>Photo tip:</strong> Tap anywhere in your text (even mid-paragraph) and tap <strong>📷 Add Photo Here</strong>, or tap below:</span>
+                <button type="button" class="btn btn-outline btn-sm quick-photo-insert-btn" id="quick-add-photo-btn">📷 Insert Photo in Middle of Text</button>
               </div>
               <textarea id="f-content-hidden" name="content" style="display:none"></textarea>
             </div>
@@ -236,7 +237,7 @@ const rawHTML = `
               
               <!-- Drag and drop zone -->
               <div class="upload-dropzone" id="upload-dropzone">
-                <input id="f-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple class="hidden-file-input">
+                <input id="f-image-file" type="file" accept="image/*" multiple class="dropzone-file-overlay" aria-label="Upload photos">
                 <div class="dropzone-inner">
                   <div class="dropzone-icon">
                     <svg viewBox="0 0 24 24" fill="none" width="36" height="36">
@@ -245,9 +246,9 @@ const rawHTML = `
                     </svg>
                   </div>
                   <div class="dropzone-text">
-                    <strong>Drag &amp; Drop photos here</strong> or <span class="dropzone-link">browse files</span>
+                    <strong>Tap to select or Drag &amp; Drop photos</strong>
                   </div>
-                  <span class="dropzone-hint">Upload multiple JPG, PNG, WebP photos (up to 6MB each). Photos are preserved in full original uncropped resolution across all orientations.</span>
+                  <span class="dropzone-hint">Supports phone camera &amp; gallery photos up to 25MB (automatically optimized to crisp HD without cropping).</span>
                 </div>
               </div>
 
@@ -467,8 +468,14 @@ const rawHTML = `
 
         <div class="admin-tools-grid" id="admin-tools-root">
           <div class="guideline-block">
-            <h3>🗄️ Database &amp; Storage Status</h3>
+            <h3>🗄️ Database &amp; Cloud Image Storage</h3>
             <div id="admin-health-status" class="admin-health-box">Checking live status…</div>
+            <div class="admin-storage-actions" id="admin-storage-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+              <button type="button" class="btn btn-primary btn-sm" id="cleanup-storage-btn">🧹 Clean Unused Images (Free Space)</button>
+              <button type="button" class="btn btn-outline btn-sm" id="repair-broken-btn">🔧 Remove Broken 404 Image Links</button>
+            </div>
+            <div id="admin-storage-feedback" class="upload-status" hidden style="margin-top:10px;"></div>
+            <div id="admin-broken-posts" class="broken-posts-list" hidden style="margin-top:14px;"></div>
           </div>
 
           <div class="guideline-block">
@@ -516,11 +523,11 @@ const rawHTML = `
         <!-- Tab: Upload -->
         <div class="ipm-pane is-active" id="ipm-pane-upload">
           <label class="ipm-dropzone" id="ipm-dropzone">
-            <input type="file" id="ipm-file-input" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" class="hidden-file-input">
+            <input type="file" id="ipm-file-input" accept="image/*" class="dropzone-file-overlay" aria-label="Choose a photo">
             <div class="ipm-dropzone-inner">
               <span class="ipm-drop-icon">📷</span>
-              <span><strong>Click to choose a photo</strong> or drag &amp; drop here</span>
-              <span class="ipm-drop-hint">JPG, PNG, WebP, GIF up to 6MB — uncropped full quality</span>
+              <span><strong>Tap to choose a photo</strong> or drag &amp; drop here</span>
+              <span class="ipm-drop-hint">Phone camera &amp; gallery supported up to 25MB — auto-optimized &amp; uncropped</span>
             </div>
           </label>
           <div class="ipm-status" id="ipm-upload-status" hidden></div>

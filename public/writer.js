@@ -129,6 +129,11 @@ const adminHealthStatus = document.getElementById("admin-health-status");
 const refreshHealthBtn  = document.getElementById("refresh-health-btn");
 const exportPostsBtn    = document.getElementById("export-posts-btn");
 const exportInqBtn      = document.getElementById("export-inquiries-btn");
+const quickAddPhotoBtn  = document.getElementById("quick-add-photo-btn");
+const cleanupStorageBtn = document.getElementById("cleanup-storage-btn");
+const repairBrokenBtn   = document.getElementById("repair-broken-btn");
+const adminStorageFb    = document.getElementById("admin-storage-feedback");
+const adminBrokenPosts  = document.getElementById("admin-broken-posts");
 
 // ─── Auth ─────────────────────────────────────────────────
 function showDashboard() {
@@ -320,16 +325,26 @@ function hasMeaningfulContent(node) {
   return (node.textContent || "").replace(/\u00a0/g, " ").trim().length > 0;
 }
 
-// ─── Toolbar / Rich Editor Commands ───────────────────────
+// ─── Toolbar / Rich Editor Commands (Mobile + Desktop safe) ───
 const toolBtns = document.querySelectorAll(".tool-btn");
 
 toolBtns.forEach(btn => {
-  btn.addEventListener("mousedown", e => {
-    e.preventDefault();
+  btn.addEventListener("pointerdown", e => {
     saveEditorSelection();
+    if (e.pointerType !== "touch") {
+      e.preventDefault();
+    }
+  });
+  btn.addEventListener("click", e => {
+    e.preventDefault();
     execFormat(btn.dataset.cmd);
   });
 });
+
+if (quickAddPhotoBtn) {
+  quickAddPhotoBtn.addEventListener("pointerdown", () => saveEditorSelection());
+  quickAddPhotoBtn.addEventListener("click", () => openInlinePhotoModal({ preferCursor: true }));
+}
 
 function insertHTMLAtCursor(html, splitCurrentBlock = false) {
   if (!richEditor) return;
@@ -871,20 +886,100 @@ ipmTabs.forEach(tab => {
   tab.addEventListener("click", () => switchIpmTab(tab.dataset.ipmTab));
 });
 
-async function uploadSingleInlineFile(file) {
-  if (!file) return null;
-  if (file.size > 6 * 1024 * 1024) {
-    throw new Error(`File "${file.name}" is over the 6MB limit`);
+async function safeParseUploadJson(res) {
+  const txt = await res.text();
+  try {
+    return JSON.parse(txt);
+  } catch {
+    if (res.status === 413) {
+      throw new Error("Photo is too large for server limit (4.5MB). Please try a smaller photo.");
+    }
+    throw new Error(txt ? txt.slice(0, 140) : `HTTP ${res.status}`);
   }
-  if (!file.type.match(/^image\/(jpeg|png|webp|gif|avif)$/)) {
+}
+
+async function compressImageFile(file) {
+  if (!file) return file;
+  const maxRaw = 25 * 1024 * 1024;
+  if (file.size > maxRaw) {
+    throw new Error(`File "${file.name}" is over 25MB limit`);
+  }
+  const type = (file.type || "").toLowerCase();
+  const isImage = type.startsWith("image/") || /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(file.name || "");
+  if (!isImage) {
     throw new Error(`File "${file.name}" is not a supported image format`);
   }
+  // Keep small GIFs or small already-optimized images untouched
+  if (type === "image/gif" && file.size <= 3.5 * 1024 * 1024) return file;
+
+  try {
+    let bmp = null;
+    if (typeof createImageBitmap === "function") {
+      bmp = await createImageBitmap(file).catch(() => null);
+    }
+    let srcW, srcH, drawSource;
+    if (bmp) {
+      srcW = bmp.width;
+      srcH = bmp.height;
+      drawSource = bmp;
+    } else {
+      const objUrl = URL.createObjectURL(file);
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objUrl;
+      });
+      URL.revokeObjectURL(objUrl);
+      srcW = img.naturalWidth || img.width;
+      srcH = img.naturalHeight || img.height;
+      drawSource = img;
+    }
+
+    const MAX_DIM = 1600;
+    const needsResize = Math.max(srcW, srcH) > MAX_DIM;
+    const needsReencode = file.size > 280 * 1024 || !/^image\/(jpeg|png|webp|gif)$/.test(type);
+    if (!needsResize && !needsReencode) {
+      if (bmp && bmp.close) bmp.close();
+      return file;
+    }
+
+    const scale = needsResize ? MAX_DIM / Math.max(srcW, srcH) : 1;
+    const targetW = Math.max(1, Math.round(srcW * scale));
+    const targetH = Math.max(1, Math.round(srcH * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(drawSource, 0, 0, targetW, targetH);
+    if (bmp && bmp.close) bmp.close();
+
+    const outMime = "image/jpeg";
+    const blob = await new Promise(res => canvas.toBlob(res, outMime, 0.84));
+    if (!blob) return file;
+    // Keep original if compressed is somehow larger and original was already safe (<2MB)
+    if (blob.size >= file.size && file.size < 2 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(type)) {
+      return file;
+    }
+    const baseName = (file.name || "photo").replace(/\.[^.]+$/, "");
+    return new File([blob], `${baseName}.jpg`, { type: outMime });
+  } catch {
+    // If browser cannot decode (e.g. unsupported codec), fall back to original if under 4MB
+    if (file.size <= 4 * 1024 * 1024) return file;
+    throw new Error(`Could not optimize "${file.name}". Please convert to JPG/PNG under 4MB.`);
+  }
+}
+
+async function uploadSingleInlineFile(rawFile) {
+  if (!rawFile) return null;
+  const file = await compressImageFile(rawFile);
   const formData = new FormData();
   formData.append("files", file);
   formData.append("token", writerToken);
 
   const res = await fetch("/api/upload", { method: "POST", body: formData });
-  const data = await res.json();
+  const data = await safeParseUploadJson(res);
   if (!res.ok || !data.success) throw new Error(data.error || "Upload failed");
   const url = (data.urls && data.urls[0]) || data.url;
   if (url) {
@@ -1223,47 +1318,41 @@ function renderGallery() {
 async function handleFilesUpload(files) {
   if (!files || !files.length) return;
 
-  for (const file of files) {
-    if (file.size > 6 * 1024 * 1024) {
-      showUploadStatus(`✗ File "${file.name}" is over 6MB limit`, "error");
-      return;
-    }
-    if (!file.type.match(/^image\/(jpeg|png|webp|gif|avif)$/)) {
-      showUploadStatus(`✗ File "${file.name}" is not a supported image format`, "error");
+  let uploadedCount = 0;
+  for (let i = 0; i < files.length; i++) {
+    const rawFile = files[i];
+    showUploadStatus(`↑ Optimizing & uploading photo ${i + 1} of ${files.length}...`, "loading");
+    try {
+      const file = await compressImageFile(rawFile);
+      const formData = new FormData();
+      formData.append("files", file);
+      formData.append("token", writerToken);
+
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await safeParseUploadJson(res);
+      if (!res.ok || !data.success) throw new Error(data.error || "Upload failed");
+
+      const newUrls = data.urls || (data.url ? [data.url] : []);
+      newUrls.forEach(u => uploadedImages.push({ url: u, caption: "", credit: "" }));
+      uploadedCount += newUrls.length;
+      renderGallery();
+    } catch (err) {
+      console.error("Upload error:", err);
+      showUploadStatus(`✗ Upload error (${rawFile.name}): ${err.message || "Unknown error"}`, "error");
       return;
     }
   }
 
-  showUploadStatus(`↑ Uploading ${files.length} photo(s)...`, "loading");
-
-  try {
-    const formData = new FormData();
-    files.forEach(f => formData.append("files", f));
-    formData.append("token", writerToken);
-
-    const res = await fetch("/api/upload", {
-      method: "POST",
-      body: formData,
-    });
-
-    const data = await res.json();
-    if (!res.ok || !data.success) throw new Error(data.error || "Upload failed");
-
-    const newUrls = data.urls || (data.url ? [data.url] : []);
-    newUrls.forEach(u => uploadedImages.push({ url: u, caption: "", credit: "" }));
-    showUploadStatus(`✓ ${newUrls.length} photo(s) uploaded successfully`, "success");
-    renderGallery();
-  } catch (err) {
-    console.error("Upload error:", err);
-    showUploadStatus("✗ Upload error: " + (err.message || "Unknown error"), "error");
+  if (uploadedCount > 0) {
+    showUploadStatus(`✓ ${uploadedCount} photo(s) optimized & uploaded successfully`, "success");
   }
 }
 
 if (dropzone) {
-  dropzone.addEventListener("click", () => {
-    if (imgFileInput) imgFileInput.click();
-  });
-
   dropzone.addEventListener("dragover", e => {
     e.preventDefault();
     dropzone.classList.add("is-dragover");
@@ -2056,18 +2145,23 @@ if (refreshInquiriesBtn) refreshInquiriesBtn.addEventListener("click", fetchInqu
 // ─── Admin Tools, Health & Backup ─────────────────────────
 async function refreshAdminHealth() {
   if (!adminHealthStatus) return;
-  adminHealthStatus.innerHTML = "Checking live database, views, and storage…";
+  adminHealthStatus.innerHTML = "Checking live database, views, and cloud image storage…";
   const token = writerToken || (typeof sessionStorage !== "undefined" ? sessionStorage.getItem(TOKEN_KEY) : "") || "";
   try {
-    const [postsRes, statsRes] = await Promise.all([
+    const [postsRes, statsRes, storageRes] = await Promise.all([
       fetch("/api/posts", { cache: "no-store" }),
       fetch("/api/views?stats=1&days=14", { headers: { "x-writer-token": token }, cache: "no-store" }).catch(() => null),
+      fetch("/api/admin/storage", { headers: { "x-writer-token": token }, cache: "no-store" }).catch(() => null),
     ]);
     const posts = postsRes.ok ? await postsRes.json() : [];
     const stats = statsRes && statsRes.ok ? await statsRes.json() : null;
+    const stor = storageRes && storageRes.ok ? await storageRes.json() : null;
     allPosts = Array.isArray(posts) ? posts : [];
-    const storageMode = stats?.storage || "unknown";
-    const isPersistent = String(storageMode).toLowerCase().includes("redis");
+    const storageMode = stor?.hasBlob ? "Vercel Blob + Redis" : (stats?.storage || stor?.storage || "unknown");
+    const isPersistent = String(storageMode).toLowerCase().includes("redis") || stor?.hasBlob;
+    const memText = stor?.memory?.usedHuman
+      ? `${stor.memory.usedHuman}${stor.memory.maxHuman && stor.memory.maxHuman !== "0B" ? " / " + stor.memory.maxHuman : ""}`
+      : `${stor?.storedImagesMB ?? "?"} MB images`;
     adminHealthStatus.innerHTML = `
       <div class="health-grid">
         <div class="health-stat">
@@ -2075,22 +2169,117 @@ async function refreshAdminHealth() {
           <strong class="${isPersistent ? "health-ok" : "health-warn"}">${esc(storageMode)}</strong>
         </div>
         <div class="health-stat">
-          <span class="health-label">Active Posts</span>
-          <strong>${allPosts.length}</strong>
+          <span class="health-label">Cloud Memory / Images</span>
+          <strong>${esc(memText)} (${stor?.storedImages ?? 0} files)</strong>
         </div>
         <div class="health-stat">
-          <span class="health-label">Total Article Views</span>
-          <strong>${fmtN(stats?.totals?.articleViews || 0)}</strong>
+          <span class="health-label">Unused / Orphan Images</span>
+          <strong class="${(stor?.orphanImages || 0) > 0 ? "health-warn" : "health-ok"}">${stor?.orphanImages ?? 0} (${stor?.orphanMB ?? 0} MB)</strong>
         </div>
         <div class="health-stat">
-          <span class="health-label">Unique Visitors</span>
-          <strong>${fmtN(stats?.totals?.uniqueVisitors || 0)}</strong>
+          <span class="health-label">Active Posts &amp; Views</span>
+          <strong>${allPosts.length} posts · ${fmtN(stats?.totals?.articleViews || 0)} views</strong>
         </div>
       </div>
     `;
+
+    if (adminBrokenPosts) {
+      const broken = stor?.brokenPosts || [];
+      if (broken.length > 0) {
+        adminBrokenPosts.hidden = false;
+        adminBrokenPosts.innerHTML = `
+          <div class="broken-posts-head">⚠️ ${broken.length} post(s) have missing/expired 404 image links:</div>
+          <ul>
+            ${broken.map(bp => `
+              <li>
+                <span>${esc(bp.title)} (${bp.missingImages.length} missing)</span>
+                <button type="button" class="btn btn-outline btn-sm" data-admin-fix-id="${esc(bp.id)}">Edit Post</button>
+              </li>
+            `).join("")}
+          </ul>
+        `;
+        adminBrokenPosts.querySelectorAll("[data-admin-fix-id]").forEach(btn => {
+          btn.addEventListener("click", () => loadPostForEdit(btn.dataset.adminFixId));
+        });
+      } else {
+        adminBrokenPosts.hidden = true;
+        adminBrokenPosts.innerHTML = "";
+      }
+    }
   } catch (err) {
     adminHealthStatus.innerHTML = `<span style="color:var(--danger)">Could not check system status: ${esc(err.message)}</span>`;
   }
+}
+
+if (cleanupStorageBtn) {
+  cleanupStorageBtn.addEventListener("click", async () => {
+    if (!confirm("Delete unused/orphaned images from cloud storage that are NOT used in any active article?")) return;
+    cleanupStorageBtn.disabled = true;
+    if (adminStorageFb) {
+      adminStorageFb.hidden = false;
+      adminStorageFb.className = "upload-status is-loading";
+      adminStorageFb.textContent = "Scanning and cleaning unused images…";
+    }
+    try {
+      const res = await fetch("/api/admin/storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-writer-token": writerToken },
+        body: JSON.stringify({ action: "cleanup" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Cleanup failed");
+      if (adminStorageFb) {
+        adminStorageFb.className = "upload-status success";
+        adminStorageFb.textContent = `✓ Removed ${data.deletedCount} unused image(s), freed ${data.freedMB} MB.`;
+      }
+      refreshAdminHealth();
+    } catch (err) {
+      if (adminStorageFb) {
+        adminStorageFb.className = "upload-status error";
+        adminStorageFb.textContent = "✗ " + err.message;
+      }
+    } finally {
+      cleanupStorageBtn.disabled = false;
+    }
+  });
+}
+
+if (repairBrokenBtn) {
+  repairBrokenBtn.addEventListener("click", async () => {
+    if (!confirm("Remove broken 404 image links from affected posts so they don't show missing photo icons?")) return;
+    repairBrokenBtn.disabled = true;
+    try {
+      const res = await fetch("/api/admin/storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-writer-token": writerToken },
+        body: JSON.stringify({ action: "prune-broken" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Repair failed");
+      if (adminStorageFb) {
+        adminStorageFb.hidden = false;
+        adminStorageFb.className = "upload-status success";
+        adminStorageFb.textContent = `✓ Cleaned broken 404 image references across ${data.repairedPosts} post(s).`;
+      }
+      refreshAdminHealth();
+    } catch (err) {
+      if (adminStorageFb) {
+        adminStorageFb.hidden = false;
+        adminStorageFb.className = "upload-status error";
+        adminStorageFb.textContent = "✗ " + err.message;
+      }
+    } finally {
+      repairBrokenBtn.disabled = false;
+    }
+  });
+}
+
+// Protect mobile drafts when switching to camera/gallery app
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) saveDraft();
+  });
+  window.addEventListener("pagehide", saveDraft);
 }
 
 function downloadJsonFile(filename, data) {

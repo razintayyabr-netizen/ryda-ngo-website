@@ -2086,3 +2086,108 @@ p { color: var(--on-bg-dim); line-height: 1.72; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+
+/* ─── Mobile Photo & Touch Drafting Enhancements ─────────── */
+.upload-dropzone,
+.ipm-dropzone {
+  position: relative;
+}
+.dropzone-file-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+  font-size: 16px;
+}
+.editor-inline-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.quick-photo-insert-btn {
+  border-color: rgba(200, 149, 42, 0.45) !important;
+  color: #f3c669 !important;
+  background: rgba(200, 149, 42, 0.12) !important;
+}
+.quick-photo-insert-btn:hover {
+  background: rgba(200, 149, 42, 0.25) !important;
+  color: #ffffff !important;
+}
+
+.broken-posts-list {
+  background: rgba(224, 82, 96, 0.08);
+  border: 1px solid rgba(224, 82, 96, 0.28);
+  border-radius: var(--r-sm);
+  padding: 12px 14px;
+}
+.broken-posts-head {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #fca5a5;
+  margin-bottom: 8px;
+}
+.broken-posts-list ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.broken-posts-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--on-bg);
+}
+
+@media (max-width: 768px) {
+  .editor-toolbar {
+    position: sticky;
+    top: 62px;
+    z-index: 22;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    gap: 6px;
+    padding: 8px;
+  }
+  .tool-btn {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 0.84rem;
+    touch-action: manipulation;
+  }
+  .editor-form input[type="text"],
+  .editor-form input[type="url"],
+  .editor-form select,
+  .editor-form textarea,
+  .rich-editor,
+  .ipm-field input,
+  .ipm-field select {
+    font-size: 16px;
+  }
+  .ipm-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .ipm-dialog {
+    max-height: 92dvh;
+    border-radius: 16px 16px 12px 12px;
+  }
+  .ipm-header,
+  .ipm-body,
+  .ipm-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .ifc-btn {
+    min-height: 32px;
+    padding: 5px 10px;
+  }
+}

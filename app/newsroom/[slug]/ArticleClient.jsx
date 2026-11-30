@@ -430,7 +430,19 @@ export default function ArticleClient({ post: preloadedPost }) {
     }
 
     setWovenContent(html);
-    const id = requestAnimationFrame(() => enhanceArticleBody(document.querySelector('.article-body')));
+    const id = requestAnimationFrame(() => {
+      const bodyEl = document.querySelector('.article-body');
+      enhanceArticleBody(bodyEl);
+      if (bodyEl) {
+        bodyEl.querySelectorAll('img').forEach(img => {
+          img.onerror = () => {
+            const fig = img.closest('figure');
+            if (fig) fig.style.display = 'none';
+            else img.style.display = 'none';
+          };
+        });
+      }
+    });
     return () => cancelAnimationFrame(id);
   }, [post, images]);
 
@@ -720,7 +732,14 @@ export default function ArticleClient({ post: preloadedPost }) {
               <figure className="article-featured-image-wrap">
                 <div className="article-featured-image" onClick={() => setActiveModalIdx(0)} style={{ cursor: 'zoom-in' }} title="Click to open photo viewer">
                   <div className="featured-backdrop" style={{ backgroundImage: `url("${images[0].url}")` }} aria-hidden="true"></div>
-                  <img src={images[0].url} alt={images[0].caption || post.title} />
+                  <img
+                    src={images[0].url}
+                    alt={images[0].caption || post.title}
+                    onError={(e) => {
+                      const wrap = e.currentTarget.closest('.article-featured-image-wrap');
+                      if (wrap) wrap.style.display = 'none';
+                    }}
+                  />
                   {lightboxImages.length > 1 && (
                     <div className="photo-badge-overlay">
                       📷 {lightboxImages.length} Photos — Click to expand
