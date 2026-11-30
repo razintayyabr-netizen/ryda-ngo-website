@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
+import sharp from 'sharp';
 import { isValidWriterToken } from '@/lib/auth';
 import { getRedis, getAllActivePosts, getDynamicPosts, saveDynamicPosts } from '@/lib/postsStore';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 function extractImageIdsFromText(str, outSet) {
   if (!str) return;
@@ -247,6 +251,79 @@ export async function POST(request) {
       return NextResponse.json({
         success: true,
         repairedPosts: repairedCount,
+      });
+    }
+
+    if (action === 'optimize-existing') {
+      const imgKeys = await scanRedisKeys(r, 'ryda:image:*');
+      let optimizedCount = 0;
+      let skippedCount = 0;
+      let beforeBytes = 0;
+      let afterBytes = 0;
+
+      for (const k of imgKeys) {
+        const raw = await r.get(k);
+        if (!raw || typeof raw !== 'string') {
+          skippedCount++;
+          continue;
+        }
+        const origLen = raw.length;
+        beforeBytes += origLen;
+
+        const match = raw.match(/^data:([^;]+);base64,(.+)$/);
+        if (!match) {
+          afterBytes += origLen;
+          skippedCount++;
+          continue;
+        }
+        const mime = match[1].toLowerCase();
+        if (mime === 'image/gif') {
+          afterBytes += origLen;
+          skippedCount++;
+          continue;
+        }
+
+        try {
+          const inputBuf = Buffer.from(match[2], 'base64');
+          const meta = await sharp(inputBuf, { failOn: 'none' }).metadata().catch(() => null);
+          const tooBigDims = meta && ((meta.width || 0) > 1440 || (meta.height || 0) > 1440);
+          const tooBigBytes = inputBuf.length > 160 * 1024;
+          if (!tooBigDims && !tooBigBytes) {
+            afterBytes += origLen;
+            skippedCount++;
+            continue;
+          }
+
+          const outBuf = await sharp(inputBuf, { failOn: 'none' })
+            .rotate()
+            .resize({ width: 1440, height: 1440, fit: 'inside', withoutEnlargement: true })
+            .flatten({ background: '#ffffff' })
+            .jpeg({ quality: 82, mozjpeg: true })
+            .toBuffer();
+
+          const nextDataUrl = `data:image/jpeg;base64,${outBuf.toString('base64')}`;
+          if (outBuf.length > 500 && nextDataUrl.length < origLen) {
+            await r.set(k, nextDataUrl);
+            afterBytes += nextDataUrl.length;
+            optimizedCount++;
+          } else {
+            afterBytes += origLen;
+            skippedCount++;
+          }
+        } catch (err) {
+          console.warn(`Optimize skipped for ${k}:`, err?.message || err);
+          afterBytes += origLen;
+          skippedCount++;
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        optimizedCount,
+        skippedCount,
+        beforeMB: +(beforeBytes / (1024 * 1024)).toFixed(2),
+        afterMB: +(afterBytes / (1024 * 1024)).toFixed(2),
+        savedMB: +((beforeBytes - afterBytes) / (1024 * 1024)).toFixed(2),
       });
     }
 

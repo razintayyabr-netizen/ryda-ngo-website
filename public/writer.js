@@ -132,6 +132,7 @@ const exportInqBtn      = document.getElementById("export-inquiries-btn");
 const quickAddPhotoBtn  = document.getElementById("quick-add-photo-btn");
 const cleanupStorageBtn = document.getElementById("cleanup-storage-btn");
 const repairBrokenBtn   = document.getElementById("repair-broken-btn");
+const optimizeExistingBtn = document.getElementById("optimize-existing-btn");
 const adminStorageFb    = document.getElementById("admin-storage-feedback");
 const adminBrokenPosts  = document.getElementById("admin-broken-posts");
 
@@ -477,13 +478,17 @@ function buildInlineFigureHTML(url, caption = "", credit = "", layout = "center"
   const figcaptionHTML = (capText || credText)
     ? `<figcaption>${esc(capText)}${capText && credText ? ' ' : ''}${credText ? `<span class="photo-credit">${esc(credText)}</span>` : ''}</figcaption>`
     : "";
-  return `<figure class="article-inline-image ${alignClass}" contenteditable="false"><img src="${esc(url)}" alt="${esc(capText || "Article photo")}" loading="lazy" />${figcaptionHTML}</figure><p><br></p>`;
+  return `<figure class="article-inline-image ${alignClass}" contenteditable="false"><img src="${esc(url)}" alt="${esc(capText || "Article photo")}" />${figcaptionHTML}</figure><p><br></p>`;
 }
 
 function decorateInlineFigures() {
   if (!richEditor) return;
   richEditor.querySelectorAll("figure.article-inline-image").forEach(fig => {
     fig.setAttribute("contenteditable", "false");
+    const imgEl = fig.querySelector("img");
+    if (imgEl && imgEl.hasAttribute("loading")) {
+      imgEl.removeAttribute("loading");
+    }
     if (fig.querySelector(".inline-fig-controls")) return;
 
     const bar = document.createElement("div");
@@ -909,42 +914,31 @@ async function compressImageFile(file) {
   if (!isImage) {
     throw new Error(`File "${file.name}" is not a supported image format`);
   }
-  // Keep small GIFs or small already-optimized images untouched
-  if (type === "image/gif" && file.size <= 3.5 * 1024 * 1024) return file;
+  // Upload files <= 3.8MB directly as-is so the server (sharp) reduces MP reliably without mobile canvas blanks!
+  if (file.size <= 3.8 * 1024 * 1024) {
+    return file;
+  }
 
+  // Only downscale oversized >3.8MB phone photos to fit Vercel's 4.5MB upload body limit
   try {
-    let bmp = null;
-    if (typeof createImageBitmap === "function") {
-      bmp = await createImageBitmap(file).catch(() => null);
-    }
-    let srcW, srcH, drawSource;
-    if (bmp) {
-      srcW = bmp.width;
-      srcH = bmp.height;
-      drawSource = bmp;
-    } else {
-      const objUrl = URL.createObjectURL(file);
-      const img = await new Promise((resolve, reject) => {
+    const objUrl = URL.createObjectURL(file);
+    let img;
+    try {
+      img = await new Promise((resolve, reject) => {
         const el = new Image();
         el.onload = () => resolve(el);
         el.onerror = reject;
         el.src = objUrl;
       });
+    } finally {
       URL.revokeObjectURL(objUrl);
-      srcW = img.naturalWidth || img.width;
-      srcH = img.naturalHeight || img.height;
-      drawSource = img;
     }
+    const srcW = img.naturalWidth || img.width;
+    const srcH = img.naturalHeight || img.height;
+    if (!srcW || !srcH) throw new Error("Empty image dimensions");
 
-    const MAX_DIM = 1600;
-    const needsResize = Math.max(srcW, srcH) > MAX_DIM;
-    const needsReencode = file.size > 280 * 1024 || !/^image\/(jpeg|png|webp|gif)$/.test(type);
-    if (!needsResize && !needsReencode) {
-      if (bmp && bmp.close) bmp.close();
-      return file;
-    }
-
-    const scale = needsResize ? MAX_DIM / Math.max(srcW, srcH) : 1;
+    const MAX_DIM = 1440;
+    const scale = Math.max(srcW, srcH) > MAX_DIM ? MAX_DIM / Math.max(srcW, srcH) : 1;
     const targetW = Math.max(1, Math.round(srcW * scale));
     const targetH = Math.max(1, Math.round(srcH * scale));
 
@@ -952,22 +946,18 @@ async function compressImageFile(file) {
     canvas.width = targetW;
     canvas.height = targetH;
     const ctx = canvas.getContext("2d");
-    ctx.drawImage(drawSource, 0, 0, targetW, targetH);
-    if (bmp && bmp.close) bmp.close();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    const outMime = "image/jpeg";
-    const blob = await new Promise(res => canvas.toBlob(res, outMime, 0.84));
-    if (!blob) return file;
-    // Keep original if compressed is somehow larger and original was already safe (<2MB)
-    if (blob.size >= file.size && file.size < 2 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(type)) {
-      return file;
+    const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.85));
+    if (!blob || blob.size < 4096) {
+      throw new Error("Could not process oversized photo on this device.");
     }
     const baseName = (file.name || "photo").replace(/\.[^.]+$/, "");
-    return new File([blob], `${baseName}.jpg`, { type: outMime });
-  } catch {
-    // If browser cannot decode (e.g. unsupported codec), fall back to original if under 4MB
-    if (file.size <= 4 * 1024 * 1024) return file;
-    throw new Error(`Could not optimize "${file.name}". Please convert to JPG/PNG under 4MB.`);
+    return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+  } catch (err) {
+    throw new Error(err?.message || `File "${file.name}" is over 3.8MB and could not be resized on this device.`);
   }
 }
 
@@ -992,7 +982,6 @@ async function uploadSingleInlineFile(rawFile) {
 if (ipmFileInput) {
   ipmFileInput.addEventListener("change", async () => {
     const file = ipmFileInput.files && ipmFileInput.files[0];
-    ipmFileInput.value = "";
     if (!file) return;
     if (ipmUploadStatus) {
       ipmUploadStatus.hidden = false;
@@ -1011,6 +1000,8 @@ if (ipmFileInput) {
         ipmUploadStatus.className = "ipm-status error";
         ipmUploadStatus.textContent = "✗ " + (err.message || "Upload failed");
       }
+    } finally {
+      ipmFileInput.value = "";
     }
   });
 }
@@ -1371,10 +1362,13 @@ if (dropzone) {
 }
 
 if (imgFileInput) {
-  imgFileInput.addEventListener("change", () => {
-    const files = Array.from(imgFileInput.files);
-    handleFilesUpload(files);
-    imgFileInput.value = "";
+  imgFileInput.addEventListener("change", async () => {
+    const files = Array.from(imgFileInput.files || []);
+    try {
+      await handleFilesUpload(files);
+    } finally {
+      imgFileInput.value = "";
+    }
   });
 }
 
@@ -2209,6 +2203,39 @@ async function refreshAdminHealth() {
   } catch (err) {
     adminHealthStatus.innerHTML = `<span style="color:var(--danger)">Could not check system status: ${esc(err.message)}</span>`;
   }
+}
+
+if (optimizeExistingBtn) {
+  optimizeExistingBtn.addEventListener("click", async () => {
+    if (!confirm("Reduce MP & file size of all existing large photos in cloud storage without cropping?")) return;
+    optimizeExistingBtn.disabled = true;
+    if (adminStorageFb) {
+      adminStorageFb.hidden = false;
+      adminStorageFb.className = "upload-status is-loading";
+      adminStorageFb.textContent = "Optimizing existing photos on server (please wait)…";
+    }
+    try {
+      const res = await fetch("/api/admin/storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-writer-token": writerToken },
+        body: JSON.stringify({ action: "optimize-existing" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Optimization failed");
+      if (adminStorageFb) {
+        adminStorageFb.className = "upload-status success";
+        adminStorageFb.textContent = `✓ Optimized ${data.optimizedCount} photo(s): ${data.beforeMB} MB → ${data.afterMB} MB (saved ${data.savedMB} MB).`;
+      }
+      refreshAdminHealth();
+    } catch (err) {
+      if (adminStorageFb) {
+        adminStorageFb.className = "upload-status error";
+        adminStorageFb.textContent = "✗ " + err.message;
+      }
+    } finally {
+      optimizeExistingBtn.disabled = false;
+    }
+  });
 }
 
 if (cleanupStorageBtn) {

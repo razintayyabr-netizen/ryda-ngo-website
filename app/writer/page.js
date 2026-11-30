@@ -471,7 +471,8 @@ const rawHTML = `
             <h3>🗄️ Database &amp; Cloud Image Storage</h3>
             <div id="admin-health-status" class="admin-health-box">Checking live status…</div>
             <div class="admin-storage-actions" id="admin-storage-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-              <button type="button" class="btn btn-primary btn-sm" id="cleanup-storage-btn">🧹 Clean Unused Images (Free Space)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="optimize-existing-btn">📉 Reduce MP/Size of Existing Photos</button>
+              <button type="button" class="btn btn-outline btn-sm" id="cleanup-storage-btn">🧹 Clean Unused Images (Free Space)</button>
               <button type="button" class="btn btn-outline btn-sm" id="repair-broken-btn">🔧 Remove Broken 404 Image Links</button>
             </div>
             <div id="admin-storage-feedback" class="upload-status" hidden style="margin-top:10px;"></div>
@@ -522,14 +523,14 @@ const rawHTML = `
       <div class="ipm-body">
         <!-- Tab: Upload -->
         <div class="ipm-pane is-active" id="ipm-pane-upload">
-          <label class="ipm-dropzone" id="ipm-dropzone">
+          <div class="ipm-dropzone" id="ipm-dropzone">
             <input type="file" id="ipm-file-input" accept="image/*" class="dropzone-file-overlay" aria-label="Choose a photo">
             <div class="ipm-dropzone-inner">
               <span class="ipm-drop-icon">📷</span>
               <span><strong>Tap to choose a photo</strong> or drag &amp; drop here</span>
-              <span class="ipm-drop-hint">Phone camera &amp; gallery supported up to 25MB — auto-optimized &amp; uncropped</span>
+              <span class="ipm-drop-hint">Uploaded as-is and automatically saved at smaller MP on our server without cropping</span>
             </div>
-          </label>
+          </div>
           <div class="ipm-status" id="ipm-upload-status" hidden></div>
         </div>
 
