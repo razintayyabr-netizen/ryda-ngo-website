@@ -2244,3 +2244,194 @@ p { color: var(--on-bg-dim); line-height: 1.72; }
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+
+
+/* ─── Rank Math-Style SEO Panel & Mobile Polish ─────────── */
+.seo-panel-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-mid);
+  border-radius: var(--r-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.seo-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.seo-panel-head h3 {
+  color: #ffffff;
+  font-size: 1rem;
+  margin-bottom: 4px;
+}
+.seo-panel-head p {
+  font-size: 0.8rem;
+  color: var(--on-bg-dim);
+  margin: 0;
+}
+.seo-score-pill {
+  font-family: "DM Mono", monospace;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 166, 147, 0.16);
+  border: 1px solid rgba(15, 166, 147, 0.45);
+  color: #7ee8d8;
+  white-space: nowrap;
+}
+.seo-score-pill.is-great {
+  background: rgba(43, 200, 139, 0.18);
+  border-color: rgba(43, 200, 139, 0.5);
+  color: #6ef0bd;
+}
+.seo-score-pill.is-warn {
+  background: rgba(200, 149, 42, 0.18);
+  border-color: rgba(200, 149, 42, 0.5);
+  color: #f3c669;
+}
+.seo-serp-preview {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 14px 16px;
+  border: 1px solid #dfe5ec;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.seo-serp-site {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.seo-serp-favicon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #0B4D41;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.75rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.seo-serp-domain {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #202124;
+  line-height: 1.25;
+}
+.seo-serp-url {
+  font-size: 0.72rem;
+  color: #4d5156;
+  word-break: break-all;
+  line-height: 1.25;
+}
+.seo-serp-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #1a0dab;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.seo-serp-desc {
+  font-size: 0.83rem;
+  color: #4d5156;
+  line-height: 1.45;
+}
+.seo-fields-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.seo-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.seo-mini-btn {
+  background: rgba(15, 166, 147, 0.14);
+  border: 1px solid rgba(15, 166, 147, 0.35);
+  color: #7ee8d8;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.seo-mini-btn:hover {
+  background: rgba(15, 166, 147, 0.28);
+}
+.seo-slug-input-wrap {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line-mid);
+  border-radius: var(--r-sm);
+  background: var(--bg-input);
+  overflow: hidden;
+}
+.seo-slug-prefix {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border-right: 1px solid var(--line-mid);
+  font-family: "DM Mono", monospace;
+  font-size: 0.8rem;
+  color: var(--teal);
+  white-space: nowrap;
+}
+.seo-slug-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  font-family: "DM Mono", monospace;
+  font-size: 0.86rem !important;
+}
+.seo-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.seo-check-chip {
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--on-bg-dim);
+}
+.seo-check-chip.is-pass {
+  border-color: rgba(43, 200, 139, 0.35);
+  background: rgba(43, 200, 139, 0.1);
+  color: #8cf3cb;
+}
+.seo-check-chip.is-warn {
+  border-color: rgba(200, 149, 42, 0.35);
+  background: rgba(200, 149, 42, 0.1);
+  color: #f3c669;
+}
+
+@media (max-width: 640px) {
+  .seo-panel-box { padding: 14px; }
+  .seo-slug-input-wrap { flex-direction: column; }
+  .seo-slug-prefix {
+    border-right: 0;
+    border-bottom: 1px solid var(--line-mid);
+    padding: 7px 12px;
+  }
+  .seo-slug-input-wrap input { font-size: 16px !important; }
+  .posts-toolbar { flex-wrap: wrap; }
+  .posts-search { width: 100%; flex: 1 1 100%; }
+  .admin-storage-actions .btn,
+  .form-actions .btn { width: 100%; }
+}

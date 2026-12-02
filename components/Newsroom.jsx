@@ -21,8 +21,13 @@ export default function Newsroom() {
   const gridRef = useRef(null);
 
   useEffect(() => {
-    // Check if writer is logged in
-    const token = typeof window !== 'undefined' ? sessionStorage.getItem('ryda_writer_token') : null;
+    // Check if writer is logged in across tabs/mobile
+    let token = null;
+    try {
+      token = typeof window !== 'undefined'
+        ? (sessionStorage.getItem('ryda_writer_token') || localStorage.getItem('ryda_writer_token'))
+        : null;
+    } catch {}
     setIsWriter(!!token);
 
     fetch('/api/views?all=1', { cache: 'no-store' })
@@ -135,7 +140,7 @@ export default function Newsroom() {
 
         {!loading && displayedNews.map(item => {
           const isStory = (item.category || '').toLowerCase().includes('stor');
-          const href = `/newsroom/${item.slug || item.id}`;
+          const href = `/${item.slug || item.id}`;
           return (
             <div key={item.id} className={`news-card reveal ${isStory ? 'is-story-card' : ''}`}>
               {isWriter && (

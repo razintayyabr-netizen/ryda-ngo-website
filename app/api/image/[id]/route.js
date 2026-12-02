@@ -1,30 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createClient } from 'redis';
 import { getInMemoryImage } from '@/lib/imageStore';
-
-let redis = null;
-let redisPromise = null;
-
-async function getRedis() {
-  if (redis && redis.isOpen) return redis;
-  const url = process.env.REDIS_URL || process.env.KV_URL;
-  if (!url) return null;
-  if (!redisPromise) {
-    redisPromise = (async () => {
-      try {
-        redis = createClient({ url });
-        redis.on('error', (err) => console.error('Redis client error:', err));
-        await redis.connect();
-        return redis;
-      } catch (e) {
-        console.error('Redis connect error:', e);
-        redisPromise = null;
-        return null;
-      }
-    })();
-  }
-  return redisPromise;
-}
+import { getRedis, getBlobMap } from '@/lib/postsStore';
 
 export async function GET(request, { params }) {
   const rawId = params.id || '';
@@ -39,6 +15,17 @@ export async function GET(request, { params }) {
     }
   } catch (e) {
     console.warn('Redis read failed:', e);
+  }
+
+  // Fallback to migrated Vercel Blob URL map (permanent redirect)
+  if (!dataUrl) {
+    try {
+      const blobMap = await getBlobMap();
+      const mappedUrl = blobMap?.[id];
+      if (mappedUrl && (mappedUrl.startsWith('https://') || mappedUrl.startsWith('http://'))) {
+        return NextResponse.redirect(mappedUrl, 301);
+      }
+    } catch {}
   }
 
   // Fallback to in-memory store

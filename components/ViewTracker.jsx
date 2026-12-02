@@ -38,6 +38,18 @@ function publish(detail) {
   window.dispatchEvent(new CustomEvent('ryda:views', { detail }));
 }
 
+const RESERVED_PAGES = new Set(['about', 'newsroom', 'sitemap', 'writer', 'api', 'assets', 'feed.xml', 'sitemap.xml', 'robots.txt']);
+
+function extractArticleSlug(pathname = '') {
+  const clean = pathname.replace(/\/+$/, '');
+  if (!clean || clean === '/') return '';
+  const nr = clean.match(/^\/newsroom\/([^/]+)$/);
+  if (nr && nr[1] !== 'article') return decodeURIComponent(nr[1]);
+  const root = clean.match(/^\/([^/]+)$/);
+  if (root && !RESERVED_PAGES.has(root[1].toLowerCase())) return decodeURIComponent(root[1]);
+  return '';
+}
+
 /**
  * Privacy-friendly view tracker: anonymous visitor id (no cookies, no PII),
  * counts article reads, page views and writer-panel visits.
@@ -50,13 +62,13 @@ export default function ViewTracker() {
     if (!pathname || lastPath.current === pathname) return;
     lastPath.current = pathname;
 
-    const isArticle = /^\/newsroom\/[^/]+\/?$/.test(pathname) && !pathname.startsWith('/newsroom/article');
+    const slug = extractArticleSlug(pathname);
+    const isArticle = !!slug;
     const seen = alreadySeen(pathname);
 
     // Already counted in this session — still fetch the live count for article pages
     if (seen) {
       if (isArticle) {
-        const slug = decodeURIComponent(pathname.split('/')[2] || '');
         fetch(`/api/views?id=${encodeURIComponent(slug)}`, { cache: 'no-store' })
           .then(r => r.json())
           .then(d => publish({ path: pathname, views: d.views || 0, unique: d.unique || 0 }))

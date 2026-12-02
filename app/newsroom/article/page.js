@@ -9,11 +9,28 @@ function RedirectContent() {
   const id = searchParams.get('id');
 
   useEffect(() => {
-    if (id) {
-      router.replace(`/newsroom/${encodeURIComponent(id)}`);
-    } else {
-      router.replace('/newsroom');
+    let active = true;
+    async function go() {
+      if (!id) {
+        router.replace('/newsroom');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/posts?id=${encodeURIComponent(id)}`);
+        if (res.ok && active) {
+          const post = await res.json();
+          if (post?.slug || post?.id) {
+            router.replace(`/${encodeURIComponent(post.slug || post.id)}`);
+            return;
+          }
+        }
+      } catch {}
+      if (active) {
+        router.replace(`/${encodeURIComponent(id)}`);
+      }
     }
+    go();
+    return () => { active = false; };
   }, [id, router]);
 
   return (

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isValidWriterToken } from '@/lib/auth';
 import { getPostByIdOrSlug } from '@/lib/postsStore';
+import { RESERVED_SLUGS } from '@/lib/seo';
 import {
   recordView,
   getPostViews,
@@ -48,11 +49,22 @@ export async function POST(request) {
       type = 'writer';
     } else {
       const m = path.match(/^\/newsroom\/([^/]+)\/?$/);
-      const candidate = body.id || (m && m[1] !== 'article' ? decodeURIComponent(m[1]) : '');
+      const rootMatch = path.match(/^\/([^/]+)\/?$/);
+      let candidate = body.id || '';
+      if (!candidate && m && m[1] !== 'article') {
+        candidate = decodeURIComponent(m[1]);
+      } else if (!candidate && rootMatch) {
+        const seg = decodeURIComponent(rootMatch[1]);
+        if (!RESERVED_SLUGS.has(seg.toLowerCase())) {
+          candidate = seg;
+        }
+      }
       if (candidate) {
-        type = 'article';
         const post = await getPostByIdOrSlug(candidate).catch(() => null);
-        id = post ? (post.id || post.slug || candidate) : candidate;
+        if (post || (m && m[1] !== 'article') || body.id) {
+          type = 'article';
+          id = post ? (post.id || post.slug || candidate) : candidate;
+        }
       }
     }
 

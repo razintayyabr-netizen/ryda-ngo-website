@@ -49,9 +49,13 @@ export async function PUT(request) {
     const draft = {
       editingPostId: body.editingPostId || null,
       title: String(body.title || ''),
+      slug: String(body.slug || ''),
       category: String(body.category || 'Stories'),
       author: String(body.author || 'RYDA Team'),
       summary: String(body.summary || ''),
+      seoTitle: String(body.seoTitle || ''),
+      seoDescription: String(body.seoDescription || ''),
+      focusKeyword: String(body.focusKeyword || ''),
       featured_image: body.featured_image || null,
       images: Array.isArray(body.images) ? body.images : [],
       tags: String(body.tags || ''),

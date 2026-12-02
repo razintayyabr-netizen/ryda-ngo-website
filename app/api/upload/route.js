@@ -1,71 +1,67 @@
 import { NextResponse } from 'next/server';
-import { createClient } from 'redis';
 import { put } from '@vercel/blob';
 import sharp from 'sharp';
 import { saveInMemoryImage } from '@/lib/imageStore';
+import { getRedis } from '@/lib/postsStore';
 import { isValidWriterToken } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-let redis = null;
-let redisPromise = null;
-
-async function getRedis() {
-  if (redis && redis.isOpen) return redis;
-  const url = process.env.REDIS_URL || process.env.KV_URL;
-  if (!url) return null;
-  if (!redisPromise) {
-    redisPromise = (async () => {
-      try {
-        redis = createClient({ url });
-        redis.on('error', (err) => console.error('Redis client error:', err));
-        await redis.connect();
-        return redis;
-      } catch (e) {
-        console.error('Redis connect error:', e);
-        redisPromise = null;
-        return null;
-      }
-    })();
-  }
-  return redisPromise;
-}
-
-// Allow up to 10MB raw buffer (Vercel Serverless limits HTTP body to ~4.5MB, client keeps >3.8MB within limit)
 const MAX_SIZE = 10 * 1024 * 1024;
 
 /**
  * Automatically reduce megapixels & file size on the server WITHOUT cropping.
  * - Auto-rotates EXIF orientation (fixes sideways phone photos)
- * - Fits inside 1440x1440 (~1.5 - 2.0 MP max, never crops, never upscales)
- * - Flattens transparency onto white and encodes crisp mozjpeg (~100-250KB)
+ * - Fits inside 1600x1600 (~2.0 MP max, never crops, never upscales)
+ * - Flattens transparency onto white and encodes crisp mozjpeg (~100-220KB)
+ * - Returns dimensions { width, height } for SEO / OpenGraph metadata
  */
 async function optimizeImageBuffer(inputBuffer, mime) {
   if (mime === 'image/gif') {
-    return { buffer: inputBuffer, mime: 'image/gif', ext: 'gif' };
+    const meta = await sharp(inputBuffer, { failOn: 'none' }).metadata().catch(() => null);
+    return {
+      buffer: inputBuffer,
+      mime: 'image/gif',
+      ext: 'gif',
+      width: meta?.width || 1200,
+      height: meta?.height || 630,
+    };
   }
   try {
-    const outBuffer = await sharp(inputBuffer, { failOn: 'none' })
+    const { data: outBuffer, info } = await sharp(inputBuffer, { failOn: 'none' })
       .rotate()
       .resize({
-        width: 1440,
-        height: 1440,
+        width: 1600,
+        height: 1600,
         fit: 'inside',
         withoutEnlargement: true,
       })
       .flatten({ background: '#ffffff' })
       .jpeg({ quality: 82, mozjpeg: true })
-      .toBuffer();
+      .toBuffer({ resolveWithObject: true });
 
     if (outBuffer && outBuffer.length > 500) {
-      return { buffer: outBuffer, mime: 'image/jpeg', ext: 'jpg' };
+      return {
+        buffer: outBuffer,
+        mime: 'image/jpeg',
+        ext: 'jpg',
+        width: info?.width || 1200,
+        height: info?.height || 630,
+      };
     }
   } catch (err) {
     console.warn('Sharp optimization skipped, keeping original buffer:', err?.message || err);
   }
+  const meta = await sharp(inputBuffer, { failOn: 'none' }).metadata().catch(() => null);
   const fallbackExt = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
-  return { buffer: inputBuffer, mime, ext: fallbackExt };
+  return {
+    buffer: inputBuffer,
+    mime,
+    ext: fallbackExt,
+    width: meta?.width || 1200,
+    height: meta?.height || 630,
+  };
 }
 
 export async function POST(request) {
@@ -92,6 +88,7 @@ export async function POST(request) {
       'image/gif', 'image/avif', 'image/heic', 'image/heif'
     ];
     const urls = [];
+    const media = [];
     const hasBlobToken = !!process.env.BLOB_READ_WRITE_TOKEN;
     const r = hasBlobToken ? null : await getRedis();
 
@@ -113,7 +110,7 @@ export async function POST(request) {
       }
 
       const rawBytes = Buffer.from(await file.arrayBuffer());
-      const { buffer: finalBuffer, mime: finalMime, ext } = await optimizeImageBuffer(rawBytes, mime);
+      const { buffer: finalBuffer, mime: finalMime, ext, width, height } = await optimizeImageBuffer(rawBytes, mime);
       const imgId = 'img-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 
       // 1. Prefer Vercel Blob CDN if configured (uses zero Redis memory)
@@ -122,8 +119,11 @@ export async function POST(request) {
           const blob = await put(`ryda/${imgId}.${ext}`, finalBuffer, {
             access: 'public',
             contentType: finalMime,
+            addRandomSuffix: false,
+            allowOverwrite: true,
           });
           urls.push(blob.url);
+          media.push({ url: blob.url, width, height, type: finalMime, size: finalBuffer.length });
           continue;
         } catch (blobErr) {
           console.warn('Vercel Blob upload failed, falling back to Redis:', blobErr?.message || blobErr);
@@ -133,7 +133,7 @@ export async function POST(request) {
       const base64 = finalBuffer.toString('base64');
       const dataUrl = `data:${finalMime};base64,${base64}`;
 
-      // 2. Save to Redis persistently (no 180-day auto-expiry so article photos stay live)
+      // 2. Save to Redis persistently
       const redisClient = r || (await getRedis());
       if (redisClient) {
         try {
@@ -145,7 +145,7 @@ export async function POST(request) {
           return NextResponse.json(
             {
               error: isFull
-                ? 'Cloud image storage (Redis) is full! Go to Admin Tools & Backup -> "Clean Unused Images" to free space.'
+                ? 'Cloud image storage (Redis) is full! Go to Admin Tools & Backup -> "Migrate Images to Cloud Blob" or "Clean Unused Images".'
                 : `Cloud storage write failed: ${msg || 'Database error'}`,
             },
             { status: isFull ? 507 : 500 }
@@ -161,13 +161,19 @@ export async function POST(request) {
         saveInMemoryImage(imgId, dataUrl);
       }
 
-      urls.push(`/api/image/${imgId}.${ext}`);
+      const relUrl = `/api/image/${imgId}.${ext}`;
+      urls.push(relUrl);
+      media.push({ url: relUrl, width, height, type: finalMime, size: finalBuffer.length });
     }
 
     return NextResponse.json({
       success: true,
       url: urls[0],
       urls,
+      width: media[0]?.width || 1200,
+      height: media[0]?.height || 630,
+      type: media[0]?.type || 'image/jpeg',
+      media,
       count: urls.length,
     });
   } catch (error) {

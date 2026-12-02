@@ -3,6 +3,20 @@ import BackToTop from '@/components/BackToTop';
 import ScrollReveal from '@/components/ScrollReveal';
 import Link from 'next/link';
 
+export const metadata = {
+  title: 'About RYDA — Rohingya Youth Development Association',
+  description: 'Learn about the Rohingya Youth Development Association (RYDA), a Rohingya-led civil society organization advancing human rights documentation, youth leadership, education, and humanitarian response.',
+  alternates: {
+    canonical: 'https://rydarohingya.org/about',
+  },
+  openGraph: {
+    title: 'About RYDA — Rohingya Youth Development Association',
+    description: 'A Rohingya-led civil society organization advancing human rights, youth leadership, education, and humanitarian relief.',
+    url: 'https://rydarohingya.org/about',
+    type: 'website',
+  },
+};
+
 const values = [
   {
     icon: (

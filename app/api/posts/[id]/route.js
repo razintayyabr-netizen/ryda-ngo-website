@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { isValidWriterToken } from '@/lib/auth';
 import {
   getPostByIdOrSlug,
@@ -42,7 +43,17 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: 'Post ID is required' }, { status: 400 });
     }
 
+    const existing = await getPostByIdOrSlug(id).catch(() => null);
     await markAsDeleted(id);
+    try {
+      revalidatePath('/');
+      revalidatePath('/newsroom');
+      revalidatePath('/sitemap');
+      revalidatePath('/sitemap.xml');
+      revalidatePath('/feed.xml');
+      if (existing?.slug) revalidatePath(`/${existing.slug}`);
+      revalidatePath(`/${id}`);
+    } catch {}
 
     return NextResponse.json({ success: true, message: `Post "${id}" deleted successfully`, id });
   } catch (err) {

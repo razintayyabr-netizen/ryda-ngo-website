@@ -1,8 +1,13 @@
 import Script from 'next/script';
+import BlobUploadBridge from './BlobUploadBridge';
 import './writer.css';
 
 export const metadata = {
   title: 'RYDA Writer Panel — Publish News, Stories & Updates',
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 const rawHTML = `
@@ -291,11 +296,72 @@ const rawHTML = `
               </div>
             </div>
 
-            <div class="field-group">
+            <div className="field-group">
               <label for="f-tags">Tags</label>
               <input id="f-tags" name="tags" type="text"
-                placeholder="stories, human-rights, cox-bazar, justice, youth (comma-separated)">
-              <span class="field-hint">Optional keywords for filtering and search.</span>
+                placeholder="Rohingya, Human Rights, Education, Cox's Bazar (comma or #hashtag separated)">
+              <span class="field-hint">Keywords for Google SEO &amp; article tags (e.g. Education, Rohingya Refugees, Human Rights).</span>
+            </div>
+
+            <!-- SEO & Google Search Preview (Rank Math-Style) -->
+            <div class="seo-panel-box" id="seo-panel-box">
+              <div class="seo-panel-head">
+                <div>
+                  <h3>🔍 SEO &amp; Google Search Preview</h3>
+                  <p>Clean URL permalink, meta tags, social preview, and Google News schema — automatically optimized for every article.</p>
+                </div>
+                <span class="seo-score-pill" id="seo-score-pill">SEO: Good</span>
+              </div>
+
+              <div class="seo-serp-preview" aria-label="Google search preview">
+                <div class="seo-serp-site">
+                  <span class="seo-serp-favicon">R</span>
+                  <div>
+                    <div class="seo-serp-domain">RYDA — Rohingya Youth Development Association</div>
+                    <div class="seo-serp-url" id="seo-preview-url">https://rydarohingya.org/article-url-slug</div>
+                  </div>
+                </div>
+                <div class="seo-serp-title" id="seo-preview-title">Your article headline will appear here</div>
+                <div class="seo-serp-desc" id="seo-preview-desc">Your compelling 1–2 sentence article summary for Google, Facebook, WhatsApp, and X previews will appear here.</div>
+              </div>
+
+              <div class="seo-fields-grid">
+                <div class="field-group">
+                  <div class="seo-label-row">
+                    <label for="f-slug">Clean SEO URL Permalink</label>
+                    <button type="button" class="seo-mini-btn" id="seo-auto-slug-btn" title="Regenerate clean SEO slug from Headline">↻ Auto from Headline</button>
+                  </div>
+                  <div class="seo-slug-input-wrap">
+                    <span class="seo-slug-prefix">rydarohingya.org/</span>
+                    <input id="f-slug" name="slug" type="text" maxlength="160" placeholder="clean-article-url-from-title">
+                  </div>
+                  <span class="field-hint">Auto-generated cleanly from your headline (no random IDs).</span>
+                </div>
+
+                <div class="field-row">
+                  <div class="field-group">
+                    <label for="f-focus-keyword">Focus Keyword <span style="font-weight:400;opacity:0.7;">(Optional)</span></label>
+                    <input id="f-focus-keyword" name="focusKeyword" type="text" maxlength="100"
+                      placeholder="e.g. Rohingya students education">
+                  </div>
+                  <div class="field-group">
+                    <label for="f-seo-title">Custom SEO Title <span style="font-weight:400;opacity:0.7;">(Optional)</span></label>
+                    <input id="f-seo-title" name="seoTitle" type="text" maxlength="150"
+                      placeholder="Defaults cleanly to your Headline">
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <div class="seo-label-row">
+                    <label for="f-seo-description">Custom Meta Description <span style="font-weight:400;opacity:0.7;">(Optional)</span></label>
+                    <span class="field-hint char-count" id="seo-desc-count">0 / 160</span>
+                  </div>
+                  <textarea id="f-seo-description" name="seoDescription" rows="2" maxlength="200"
+                    placeholder="Defaults automatically from your Summary (recommended 120–160 characters for Google Search)."></textarea>
+                </div>
+              </div>
+
+              <div class="seo-checklist" id="seo-checklist"></div>
             </div>
 
             <!-- Preview toggle -->
@@ -484,7 +550,9 @@ const rawHTML = `
             <h3>🗄️ Database &amp; Cloud Image Storage</h3>
             <div id="admin-health-status" class="admin-health-box">Checking live status…</div>
             <div class="admin-storage-actions" id="admin-storage-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-              <button type="button" class="btn btn-primary btn-sm" id="optimize-existing-btn">📉 Reduce MP/Size of Existing Photos</button>
+              <button type="button" class="btn btn-primary btn-sm" id="migrate-blob-btn">☁️ Migrate Redis Photos to Cloud Blob (Free RAM)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="seo-migrate-btn">🔍 Upgrade All Existing Articles SEO</button>
+              <button type="button" class="btn btn-outline btn-sm" id="optimize-existing-btn">📉 Reduce MP/Size of Redis Photos</button>
               <button type="button" class="btn btn-outline btn-sm" id="cleanup-storage-btn">🧹 Clean Unused Images (Free Space)</button>
               <button type="button" class="btn btn-outline btn-sm" id="repair-broken-btn">🔧 Remove Broken 404 Image Links</button>
             </div>
@@ -606,6 +674,7 @@ const rawHTML = `
 export default function WriterPanel() {
   return (
     <>
+      <BlobUploadBridge />
       <div dangerouslySetInnerHTML={{ __html: rawHTML }} />
       <Script src="/writer.js" strategy="afterInteractive" />
     </>

@@ -3,6 +3,9 @@
     "app/api/upload/route.js": {
       "maxDuration": 30
     },
+    "app/api/upload/blob/route.js": {
+      "maxDuration": 30
+    },
     "app/api/admin/storage/route.js": {
       "maxDuration": 60
     }

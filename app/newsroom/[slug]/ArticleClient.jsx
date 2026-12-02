@@ -62,34 +62,26 @@ function enhanceArticleBody(root) {
 function ShareButtons({ title, url }) {
   const [copied, setCopied] = useState(false);
   const canNativeShare = typeof navigator !== 'undefined' && !!navigator.share;
-  const ts = typeof window !== 'undefined' ? Date.now().toString(36) : '1';
-  
-  const getFreshUrl = () => {
-    if (!url) return '';
-    const base = url.split('?')[0];
-    const cleanBase = base.endsWith('/') ? base : `${base}/`;
-    return `${cleanBase}?v=${ts}`;
-  };
-  const freshUrl = getFreshUrl();
+  const shareUrl = url || '';
 
   const handleNativeShare = async () => {
     try {
       await navigator.share({
         title: title,
-        text: `${title} — RYDA Newsroom`,
-        url: freshUrl,
+        text: `${title} — RYDA`,
+        url: shareUrl,
       });
     } catch {}
   };
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
       const input = document.createElement('input');
-      input.value = url;
+      input.value = shareUrl;
       document.body.appendChild(input);
       input.select();
       document.execCommand('copy');
@@ -109,25 +101,28 @@ function ShareButtons({ title, url }) {
             <span>Share...</span>
           </button>
         )}
-        <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(freshUrl)}`} target="_blank" rel="noreferrer" className="share-btn share-twitter" aria-label="Share on X / Twitter">
+        <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="share-btn share-twitter" aria-label="Share on X / Twitter">
           <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
           <span>𝕏 Post</span>
         </a>
-        <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(freshUrl)}`} target="_blank" rel="noreferrer" className="share-btn share-facebook" aria-label="Share on Facebook">
+        <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="share-btn share-facebook" aria-label="Share on Facebook">
           <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
           <span>Facebook</span>
         </a>
-        <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(freshUrl)}`} target="_blank" rel="noreferrer" className="share-btn share-linkedin" aria-label="Share on LinkedIn">
+        <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="share-btn share-linkedin" aria-label="Share on LinkedIn">
           <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>
           <span>LinkedIn</span>
         </a>
-        <a href={`https://api.whatsapp.com/send?text=${encodeURIComponent(title + ' — ' + freshUrl)}`} target="_blank" rel="noreferrer" className="share-btn share-whatsapp" aria-label="Share on WhatsApp">
+        <a href={`https://api.whatsapp.com/send?text=${encodeURIComponent(title + ' — ' + shareUrl)}`} target="_blank" rel="noreferrer" className="share-btn share-whatsapp" aria-label="Share on WhatsApp">
           <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
           <span>WhatsApp</span>
         </a>
-        <a href={`https://t.me/share/url?url=${encodeURIComponent(freshUrl)}&text=${encodeURIComponent(title)}`} target="_blank" rel="noreferrer" className="share-btn share-telegram" aria-label="Share on Telegram">
+        <a href={`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(title)}`} target="_blank" rel="noreferrer" className="share-btn share-telegram" aria-label="Share on Telegram">
           <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
           <span>Telegram</span>
+        </a>
+        <a href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(title + '\n\n' + shareUrl)}`} className="share-btn share-copy" aria-label="Share via Email">
+          <span>✉️ Email</span>
         </a>
         <button onClick={handleCopy} className={`share-btn share-copy ${copied ? 'is-copied' : ''}`} aria-label="Copy link">
           <svg viewBox="0 0 24 24" fill="none" width="16" height="16"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" strokeWidth="2"/><path d="M5 15H4C2.89543 15 2 14.1046 2 13V4C2 2.89543 2.89543 2 4 2H13C14.1046 2 15 2.89543 15 4V5" stroke="currentColor" strokeWidth="2"/></svg>
@@ -311,14 +306,16 @@ function LightboxModal({ images, activeIdx, onClose, onPrev, onNext }) {
   );
 }
 
-export default function ArticleClient({ post: preloadedPost }) {
+export default function ArticleClient({ post: preloadedPost, slug: propSlug, canonicalUrl: propCanonicalUrl }) {
   const params = useParams();
-  const slug = params?.slug;
+  const slug = propSlug || params?.slug;
   const [post, setPost] = useState(preloadedPost || null);
   const [relatedPosts, setRelatedPosts] = useState([]);
   const [loading, setLoading] = useState(!preloadedPost);
   const [notFound, setNotFound] = useState(false);
-  const [articleUrl, setArticleUrl] = useState('');
+  const [articleUrl, setArticleUrl] = useState(
+    propCanonicalUrl || (preloadedPost ? `https://rydarohingya.org/${preloadedPost.slug || preloadedPost.id}` : '')
+  );
   const [activeModalIdx, setActiveModalIdx] = useState(null);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isWriter, setIsWriter] = useState(false);
@@ -362,7 +359,7 @@ export default function ArticleClient({ post: preloadedPost }) {
   // Live view counter — fed by the global ViewTracker (counts once per session)
   useEffect(() => {
     if (!post) return;
-    const keys = [post.slug, post.id].filter(Boolean).map(k => `/newsroom/${k}`);
+    const keys = [post.slug, post.id].filter(Boolean).flatMap(k => [`/${k}`, `/newsroom/${k}`]);
     const matches = (d) => d && keys.some(k => decodeURIComponent(d.path || '').replace(/\/$/, '') === k);
     const onViews = (e) => { if (matches(e.detail)) { gotViews.current = true; setViews({ views: e.detail.views, unique: e.detail.unique }); } };
     if (matches(window.__rydaViews)) { gotViews.current = true; setViews({ views: window.__rydaViews.views, unique: window.__rydaViews.unique }); }
@@ -448,8 +445,10 @@ export default function ArticleClient({ post: preloadedPost }) {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const token = sessionStorage.getItem('ryda_writer_token');
-      setIsWriter(!!token);
+      try {
+        const token = sessionStorage.getItem('ryda_writer_token') || localStorage.getItem('ryda_writer_token');
+        setIsWriter(!!token);
+      } catch {}
     }
   }, []);
 
@@ -460,7 +459,9 @@ export default function ArticleClient({ post: preloadedPost }) {
 
     setIsDeleting(true);
     try {
-      const token = typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('ryda_writer_token') || '') : '';
+      const token = typeof window !== 'undefined'
+        ? (sessionStorage.getItem('ryda_writer_token') || localStorage.getItem('ryda_writer_token') || '')
+        : '';
       const idToDelete = post.id || post.slug || slug;
       const res = await fetch(`/api/posts/${encodeURIComponent(idToDelete)}`, {
         method: 'DELETE',
@@ -495,13 +496,15 @@ export default function ArticleClient({ post: preloadedPost }) {
   }, []);
 
   useEffect(() => {
-    if (post) {
-      const canonical = `${window.location.origin}/newsroom/${post.slug || post.id}`;
-      setArticleUrl(canonical);
-    } else {
-      setArticleUrl(window.location.href);
+    if (propCanonicalUrl) {
+      setArticleUrl(propCanonicalUrl);
+    } else if (post) {
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rydarohingya.org';
+      setArticleUrl(`${origin}/${post.slug || post.id}`);
+    } else if (typeof window !== 'undefined') {
+      setArticleUrl(window.location.href.split('?')[0]);
     }
-  }, [post]);
+  }, [post, propCanonicalUrl]);
 
   useEffect(() => {
     if (preloadedPost) {
@@ -525,7 +528,7 @@ export default function ArticleClient({ post: preloadedPost }) {
 
     async function loadPost() {
       try {
-        const res = await fetch(`/api/posts?id=${slug}`);
+        const res = await fetch(`/api/posts?id=${encodeURIComponent(slug)}`);
         if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
@@ -760,8 +763,21 @@ export default function ArticleClient({ post: preloadedPost }) {
             <div className="article-clear-floats" aria-hidden="true"></div>
 
             {post.tags && post.tags.length > 0 && (
-              <div className="article-tags-footer">
-                {post.tags.map(t => <span key={t} className="article-tag-chip">#{String(t).trim()}</span>)}
+              <div className="article-tags-footer" aria-label="Article Tags">
+                <span className="article-tags-label">Tags:</span>
+                {post.tags.map(t => {
+                  const cleanTag = String(t).replace(/^#+/, '').trim();
+                  if (!cleanTag) return null;
+                  return (
+                    <Link
+                      key={cleanTag}
+                      href={`/newsroom?tag=${encodeURIComponent(cleanTag)}`}
+                      className="article-tag-chip"
+                    >
+                      {cleanTag}
+                    </Link>
+                  );
+                })}
               </div>
             )}
 
@@ -773,7 +789,7 @@ export default function ArticleClient({ post: preloadedPost }) {
                   {images.map((imgObj, i) => (
                     <div key={i} className="gallery-card-item">
                       <div className="gallery-card" onClick={() => setActiveModalIdx(i)} title="Click to view full photo">
-                        <img src={imgObj.url} alt={`Photo ${i + 1}`} loading="lazy" />
+                        <img src={imgObj.url} alt={imgObj.caption || `${post.title} — photo ${i + 1}`} loading="lazy" />
                         <div className="gallery-card-zoom">🔍 Zoom</div>
                       </div>
                       {(imgObj.caption || imgObj.credit) && (
@@ -823,7 +839,7 @@ export default function ArticleClient({ post: preloadedPost }) {
                 </div>
                 <div className="sidebar-posts-list">
                   {relatedPosts.slice(0, 5).map(item => {
-                    const sHref = `/newsroom/${item.slug || item.id}`;
+                    const sHref = `/${item.slug || item.id}`;
                     const thumb = item.featured_image || (Array.isArray(item.images) && item.images[0]?.url) || '';
                     return (
                       <Link href={sHref} key={item.id || item.slug} className="sidebar-post-item">
@@ -861,7 +877,7 @@ export default function ArticleClient({ post: preloadedPost }) {
             </div>
             <div className="related-grid">
               {relatedPosts.slice(0, 3).map(item => {
-                const rHref = `/newsroom/${item.slug || item.id}`;
+                const rHref = `/${item.slug || item.id}`;
                 return (
                 <Link href={rHref} key={item.id} className="nr-card">
                   {item.featured_image && (

@@ -1831,7 +1831,13 @@ p { color: var(--color-text-muted); margin-bottom: var(--sp-md); }
 .article-body hr { border: none; height: 1px; background: linear-gradient(90deg, transparent, #cfd8d0, transparent); margin: 2.6em 0; }
 
 /* Tags footer */
-.article-tags-footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px; }
+.article-tags-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 40px; }
+.article-tags-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #13261a;
+  margin-right: 4px;
+}
 .article-tag-chip {
   padding: 6px 13px;
   border-radius: 999px;
@@ -1840,6 +1846,13 @@ p { color: var(--color-text-muted); margin-bottom: var(--sp-md); }
   color: #2c5a32;
   font-size: 0.8rem;
   font-weight: 600;
+  text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.article-tag-chip:hover {
+  background: #0FA693;
+  border-color: #0FA693;
+  color: #ffffff;
 }
 
 /* Related */

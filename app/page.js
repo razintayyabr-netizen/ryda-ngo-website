@@ -9,6 +9,12 @@ import BackToTop from '@/components/BackToTop';
 import Newsroom from '@/components/Newsroom';
 import Link from 'next/link';
 
+export const metadata = {
+  alternates: {
+    canonical: 'https://rydarohingya.org',
+  },
+};
+
 const values = [
   {
     icon: (

@@ -23,16 +23,72 @@ let allInquiries = [];
 let postViewMap = {};
 let currentPanel = "new-post";
 let isEditorPreview = false;
-let uploadedImages = []; // [{ url: string, caption: string, credit: string }]
+let uploadedImages = []; // [{ url: string, caption: string, credit: string, width?: number, height?: number, type?: string }]
 let editingPostId = null;
 let savedRange = null;
 let editingFigureEl = null; // If editing an existing inline <figure> in the modal
+let pendingEditId = (() => {
+  try {
+    return new URLSearchParams(window.location.search).get("edit") || null;
+  } catch {
+    return null;
+  }
+})();
+let slugManuallyEdited = false;
 
 // ─── Helper ───────────────────────────────────────────────
 function normalizeImageObj(item) {
   if (!item) return null;
   if (typeof item === "string") return { url: item, caption: "", credit: "" };
-  return { url: item.url || "", caption: item.caption || "", credit: item.credit || "" };
+  return {
+    url: item.url || "",
+    caption: item.caption || "",
+    credit: item.credit || "",
+    ...(Number(item.width) ? { width: Number(item.width) } : {}),
+    ...(Number(item.height) ? { height: Number(item.height) } : {}),
+    ...(item.type ? { type: item.type } : {}),
+  };
+}
+
+function slugifyClient(str, stripTrailingHash = false) {
+  let s = String(str || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/['’]s\b/gi, "s")
+    .replace(/['’]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+  if (stripTrailingHash) {
+    s = s.replace(/-(?=[a-z0-9]*\d)[a-z0-9]{6,9}$/, "");
+  }
+  return s;
+}
+
+function normalizeTagsClient(raw) {
+  const list = Array.isArray(raw) ? raw : (typeof raw === "string" ? [raw] : []);
+  const out = [];
+  const seen = new Set();
+  for (const entry of list) {
+    if (!entry || typeof entry !== "string") continue;
+    for (const part of entry.split(",")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const chunks = trimmed.includes("#")
+        ? trimmed.split(/(?=#)|\s+#/).map(s => s.replace(/^#+/, "").trim()).filter(Boolean)
+        : [trimmed];
+      for (let t of chunks) {
+        t = t.replace(/^#+/, "").replace(/\s+/g, " ").trim();
+        if (!t) continue;
+        if (!t.includes(" ") && /[a-z][A-Z]/.test(t)) {
+          t = t.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").trim();
+        }
+        const k = t.toLowerCase();
+        if (!seen.has(k)) { seen.add(k); out.push(t); }
+      }
+    }
+  }
+  return out;
 }
 
 function esc(str) {
@@ -139,6 +195,8 @@ const quickAddPhotoBtn  = document.getElementById("quick-add-photo-btn");
 const cleanupStorageBtn = document.getElementById("cleanup-storage-btn");
 const repairBrokenBtn   = document.getElementById("repair-broken-btn");
 const optimizeExistingBtn = document.getElementById("optimize-existing-btn");
+const migrateBlobBtn    = document.getElementById("migrate-blob-btn");
+const seoMigrateBtn     = document.getElementById("seo-migrate-btn");
 const adminStorageFb    = document.getElementById("admin-storage-feedback");
 const adminBrokenPosts  = document.getElementById("admin-broken-posts");
 const cloudDraftBanner  = document.getElementById("cloud-draft-banner");
@@ -146,6 +204,17 @@ const cloudDraftDesc    = document.getElementById("cloud-draft-desc");
 const loadCloudDraftBtn = document.getElementById("load-cloud-draft-btn");
 const dismissCloudBtn   = document.getElementById("dismiss-cloud-draft-btn");
 const syncCloudNowBtn   = document.getElementById("sync-cloud-now-btn");
+const slugInput         = document.getElementById("f-slug");
+const seoAutoSlugBtn    = document.getElementById("seo-auto-slug-btn");
+const seoTitleInput     = document.getElementById("f-seo-title");
+const seoDescInput      = document.getElementById("f-seo-description");
+const focusKwInput      = document.getElementById("f-focus-keyword");
+const seoPreviewUrl     = document.getElementById("seo-preview-url");
+const seoPreviewTitle   = document.getElementById("seo-preview-title");
+const seoPreviewDesc    = document.getElementById("seo-preview-desc");
+const seoScorePill      = document.getElementById("seo-score-pill");
+const seoChecklist      = document.getElementById("seo-checklist");
+const seoDescCount      = document.getElementById("seo-desc-count");
 let cloudDraftTimer     = null;
 let pendingCloudDraft   = null;
 
@@ -160,8 +229,15 @@ function showDashboard() {
     dashboard.style.setProperty("display", "grid", "important");
   }
   switchPanel("new-post");
-  restoreDraft();
-  checkCloudDraft();
+  if (pendingEditId) {
+    const idToLoad = pendingEditId;
+    pendingEditId = null;
+    loadPostForEdit(idToLoad);
+  } else {
+    restoreDraft();
+    checkCloudDraft();
+  }
+  updateSeoPreviewAndScore();
   fetchInquiriesCount();
 }
 
@@ -981,23 +1057,44 @@ async function safeParseUploadJson(res) {
   }
 }
 
+async function getBrowserImageDims(fileOrUrl) {
+  try {
+    const isFile = typeof File !== "undefined" && fileOrUrl instanceof File;
+    const src = isFile ? URL.createObjectURL(fileOrUrl) : String(fileOrUrl || "");
+    if (!src) return null;
+    try {
+      const dims = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve({ width: el.naturalWidth || el.width || 1200, height: el.naturalHeight || el.height || 630 });
+        el.onerror = reject;
+        el.src = src;
+      });
+      return dims;
+    } finally {
+      if (isFile) URL.revokeObjectURL(src);
+    }
+  } catch {
+    return null;
+  }
+}
+
 async function compressImageFile(file) {
   if (!file) return file;
-  const maxRaw = 25 * 1024 * 1024;
+  const maxRaw = 50 * 1024 * 1024;
   if (file.size > maxRaw) {
-    throw new Error(`File "${file.name}" is over 25MB limit`);
+    throw new Error(`File "${file.name}" is over 50MB limit`);
   }
   const type = (file.type || "").toLowerCase();
   const isImage = type.startsWith("image/") || /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(file.name || "");
   if (!isImage) {
     throw new Error(`File "${file.name}" is not a supported image format`);
   }
-  // Upload files <= 3.8MB directly as-is so the server (sharp) reduces MP reliably without mobile canvas blanks!
+  // Upload files <= 3.8MB directly so server (sharp) reduces MP reliably without mobile canvas blanks!
   if (file.size <= 3.8 * 1024 * 1024) {
     return file;
   }
 
-  // Only downscale oversized >3.8MB phone photos to fit Vercel's 4.5MB upload body limit
+  // Downscale >3.8MB phone photos to fit serverless 4.5MB body limit (falls back to direct Blob upload if canvas fails)
   try {
     const objUrl = URL.createObjectURL(file);
     let img;
@@ -1015,7 +1112,7 @@ async function compressImageFile(file) {
     const srcH = img.naturalHeight || img.height;
     if (!srcW || !srcH) throw new Error("Empty image dimensions");
 
-    const MAX_DIM = 1440;
+    const MAX_DIM = 1600;
     const scale = Math.max(srcW, srcH) > MAX_DIM ? MAX_DIM / Math.max(srcW, srcH) : 1;
     const targetW = Math.max(1, Math.round(srcW * scale));
     const targetH = Math.max(1, Math.round(srcH * scale));
@@ -1030,18 +1127,31 @@ async function compressImageFile(file) {
 
     const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.85));
     if (!blob || blob.size < 4096) {
-      throw new Error("Could not process oversized photo on this device.");
+      return file;
     }
     const baseName = (file.name || "photo").replace(/\.[^.]+$/, "");
     return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
-  } catch (err) {
-    throw new Error(err?.message || `File "${file.name}" is over 3.8MB and could not be resized on this device.`);
+  } catch {
+    return file;
   }
 }
 
-async function uploadSingleInlineFile(rawFile) {
+async function uploadMediaFile(rawFile) {
   if (!rawFile) return null;
   const file = await compressImageFile(rawFile);
+
+  // If file is still > 3.8MB (e.g. mobile HEIC or canvas fallback), upload directly to Vercel Blob CDN
+  if (file.size > 3.8 * 1024 * 1024 && typeof window !== "undefined" && typeof window.__rydaDirectBlobUpload === "function") {
+    const blob = await window.__rydaDirectBlobUpload(file, writerToken);
+    const dims = await getBrowserImageDims(file);
+    return {
+      url: blob.url,
+      width: dims?.width || 1200,
+      height: dims?.height || 630,
+      type: blob.contentType || file.type || "image/jpeg",
+    };
+  }
+
   const formData = new FormData();
   formData.append("files", file);
   formData.append("token", writerToken);
@@ -1049,12 +1159,30 @@ async function uploadSingleInlineFile(rawFile) {
   const res = await fetch("/api/upload", { method: "POST", body: formData });
   const data = await safeParseUploadJson(res);
   if (!res.ok || !data.success) throw new Error(data.error || "Upload failed");
-  const url = (data.urls && data.urls[0]) || data.url;
-  if (url) {
-    uploadedImages.push({ url, caption: "", credit: "" });
+
+  const firstMedia = (data.media && data.media[0]) || {};
+  return {
+    url: (data.urls && data.urls[0]) || data.url || firstMedia.url,
+    width: firstMedia.width || data.width || 1200,
+    height: firstMedia.height || data.height || 630,
+    type: firstMedia.type || data.type || "image/jpeg",
+  };
+}
+
+async function uploadSingleInlineFile(rawFile) {
+  const uploaded = await uploadMediaFile(rawFile);
+  if (uploaded?.url) {
+    uploadedImages.push({
+      url: uploaded.url,
+      caption: "",
+      credit: "",
+      width: uploaded.width,
+      height: uploaded.height,
+      type: uploaded.type,
+    });
     renderGallery();
   }
-  return url;
+  return uploaded?.url || null;
 }
 
 if (ipmFileInput) {
@@ -1415,23 +1543,20 @@ async function handleFilesUpload(files) {
     const rawFile = files[i];
     showUploadStatus(`↑ Optimizing & uploading photo ${i + 1} of ${files.length}...`, "loading");
     try {
-      const file = await compressImageFile(rawFile);
-      const formData = new FormData();
-      formData.append("files", file);
-      formData.append("token", writerToken);
-
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await safeParseUploadJson(res);
-      if (!res.ok || !data.success) throw new Error(data.error || "Upload failed");
-
-      const newUrls = data.urls || (data.url ? [data.url] : []);
-      newUrls.forEach(u => uploadedImages.push({ url: u, caption: "", credit: "" }));
-      uploadedCount += newUrls.length;
-      renderGallery();
+      const uploaded = await uploadMediaFile(rawFile);
+      if (uploaded?.url) {
+        uploadedImages.push({
+          url: uploaded.url,
+          caption: "",
+          credit: "",
+          width: uploaded.width,
+          height: uploaded.height,
+          type: uploaded.type,
+        });
+        uploadedCount += 1;
+        renderGallery();
+        updateSeoPreviewAndScore();
+      }
     } catch (err) {
       console.error("Upload error:", err);
       showUploadStatus(`✗ Upload error (${rawFile.name}): ${err.message || "Unknown error"}`, "error");
@@ -1488,6 +1613,74 @@ if (addUrlBtn && imgUrlInput) {
   });
 }
 
+// ─── Live SEO Preview & Checklist (Rank Math-Style) ────────
+function updateSeoPreviewAndScore() {
+  const titleVal = (document.getElementById("f-title")?.value || "").trim();
+  const summaryVal = (document.getElementById("f-summary")?.value || "").trim();
+  const seoTitleVal = (seoTitleInput?.value || "").trim();
+  const seoDescVal = (seoDescInput?.value || "").trim();
+  const rawSlugVal = (slugInput?.value || "").trim();
+  const tagsList = normalizeTagsClient(document.getElementById("f-tags")?.value || "");
+  const bodyText = (richEditor?.innerText || "").trim();
+  const wordCount = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
+  const hasH2 = !!(richEditor && richEditor.querySelector("h2, h3"));
+
+  if (slugInput && !slugManuallyEdited && titleVal) {
+    slugInput.value = slugifyClient(titleVal, false);
+  }
+
+  const effectiveSlug = slugifyClient(slugInput?.value || titleVal || "article-url-slug", false) || "article-url-slug";
+  const effectiveTitle = seoTitleVal || titleVal || "Your article headline will appear here";
+  const effectiveDesc = seoDescVal || summaryVal || "Your compelling 1–2 sentence article summary for Google, Facebook, WhatsApp, and X previews will appear here.";
+  const trimmedDesc = effectiveDesc.length > 160 ? effectiveDesc.slice(0, 157).trim() + "…" : effectiveDesc;
+
+  if (seoPreviewUrl) seoPreviewUrl.textContent = `https://rydarohingya.org/${effectiveSlug}`;
+  if (seoPreviewTitle) seoPreviewTitle.textContent = effectiveTitle;
+  if (seoPreviewDesc) seoPreviewDesc.textContent = trimmedDesc;
+  if (seoDescCount) {
+    const len = (seoDescInput?.value || "").length;
+    seoDescCount.textContent = `${len} / 160`;
+  }
+
+  const checks = [
+    { label: "Clean SEO URL", ok: effectiveSlug !== "article-url-slug" && effectiveSlug.length >= 8 },
+    { label: "Headline", ok: titleVal.length >= 20 },
+    { label: "Meta Summary (60–160)", ok: effectiveDesc.length >= 60 && effectiveDesc.length <= 180 },
+    { label: "Cover Image", ok: uploadedImages.length > 0 },
+    { label: `Tags (${tagsList.length})`, ok: tagsList.length >= 2 },
+    { label: `${wordCount} words`, ok: wordCount >= 120 },
+    { label: "Subheadings", ok: hasH2 },
+  ];
+
+  const passed = checks.filter(c => c.ok).length;
+  const pct = Math.round((passed / checks.length) * 100);
+  if (seoScorePill) {
+    seoScorePill.textContent = `SEO Score: ${pct}/100`;
+    seoScorePill.className = `seo-score-pill ${pct >= 75 ? "is-great" : "is-warn"}`;
+  }
+  if (seoChecklist) {
+    seoChecklist.innerHTML = checks.map(c =>
+      `<span class="seo-check-chip ${c.ok ? "is-pass" : "is-warn"}">${c.ok ? "✓" : "○"} ${esc(c.label)}</span>`
+    ).join("");
+  }
+}
+
+if (slugInput) {
+  slugInput.addEventListener("input", () => {
+    slugManuallyEdited = true;
+    updateSeoPreviewAndScore();
+  });
+}
+if (seoAutoSlugBtn) {
+  seoAutoSlugBtn.addEventListener("click", () => {
+    const t = document.getElementById("f-title")?.value || "";
+    if (slugInput) slugInput.value = slugifyClient(t, false);
+    slugManuallyEdited = false;
+    updateSeoPreviewAndScore();
+    saveDraft(false);
+  });
+}
+
 // ─── Draft saving ─────────────────────────────────────────
 function updateEditorWordCount() {
   if (!editorWordCount || !richEditor) return;
@@ -1504,9 +1697,13 @@ function buildCurrentDraftObj() {
   return {
     editingPostId,
     title: fd.get("title") || "",
+    slug: fd.get("slug") || "",
     category: fd.get("category") || "",
     author: fd.get("author") || "",
     summary: fd.get("summary") || "",
+    seoTitle: fd.get("seoTitle") || "",
+    seoDescription: fd.get("seoDescription") || "",
+    focusKeyword: fd.get("focusKeyword") || "",
     featured_image: uploadedImages[0]?.url || "",
     images: uploadedImages,
     tags: fd.get("tags") || "",
@@ -1564,6 +1761,7 @@ function saveDraft(syncNow = false) {
       editorSaveStatus.textContent = `✓ Saved ${now}`;
     }
     updateEditorWordCount();
+    updateSeoPreviewAndScore();
     if (syncNow) {
       clearTimeout(cloudDraftTimer);
       syncDraftToCloud(false);
@@ -1579,9 +1777,14 @@ function applyDraftObj(draft) {
   editingPostId = draft.editingPostId || null;
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
   set("f-title", draft.title);
+  set("f-slug", draft.slug);
   set("f-author", draft.author || "RYDA Team");
   set("f-summary", draft.summary);
+  set("f-seo-title", draft.seoTitle);
+  set("f-seo-description", draft.seoDescription);
+  set("f-focus-keyword", draft.focusKeyword);
   set("f-tags", draft.tags);
+  slugManuallyEdited = !!draft.slug;
   if (draft.category) {
     const sel = document.getElementById("f-category");
     if (sel) sel.value = draft.category;
@@ -1600,11 +1803,17 @@ function applyDraftObj(draft) {
     syncHidden();
   }
   updateEditorWordCount();
+  updateSeoPreviewAndScore();
   charCountEls.forEach(el => updateCharCount(el));
-  if (editingPostId && publishBtnText) {
-    publishBtnText.textContent = "Update Post";
-  } else if (publishBtnText) {
-    publishBtnText.textContent = "Publish Post";
+  if (editingPostId) {
+    if (publishBtnText) publishBtnText.textContent = "Update Post";
+    if (editingBanner) editingBanner.hidden = false;
+    if (editingBannerTitle) editingBannerTitle.textContent = draft.title ? `"${draft.title}"` : editingPostId;
+    if (editorPanelHeading) editorPanelHeading.textContent = "Edit Story or Article";
+    if (editorPanelSub) editorPanelSub.textContent = `Editing: "${draft.title || editingPostId}". Make your changes and click Update Post below.`;
+  } else {
+    if (publishBtnText) publishBtnText.textContent = "Publish Post";
+    if (editingBanner) editingBanner.hidden = true;
   }
 }
 
@@ -1690,6 +1899,7 @@ function clearForm() {
   postForm.reset();
   uploadedImages = [];
   editingPostId = null;
+  slugManuallyEdited = false;
   renderGallery();
   if (publishBtnText) publishBtnText.textContent = "Publish Post";
   if (editingBanner) editingBanner.hidden = true;
@@ -1701,6 +1911,7 @@ function clearForm() {
   if (formFeedback) { formFeedback.textContent = ""; formFeedback.className = "form-feedback"; }
   if (isEditorPreview) togglePreview();
   charCountEls.forEach(el => updateCharCount(el));
+  updateSeoPreviewAndScore();
   try { localStorage.removeItem(DRAFT_KEY); } catch {}
   if (writerToken) {
     fetch("/api/drafts", { method: "DELETE", headers: { "x-writer-token": writerToken } }).catch(() => {});
@@ -1808,11 +2019,11 @@ if (postForm) {
     if (!summary) { showFeedback("A summary is required.", "error"); return; }
     if (!content) { showFeedback("Story body content cannot be empty.", "error"); return; }
 
-    const tags = (fd.get("tags") || "")
-      .toString()
-      .split(",")
-      .map(t => t.trim())
-      .filter(Boolean);
+    const tags = normalizeTagsClient((fd.get("tags") || "").toString());
+    const cleanSlug = slugifyClient(fd.get("slug")?.toString() || title, false);
+    const seoTitle = (fd.get("seoTitle") || "").toString().trim();
+    const seoDescription = (fd.get("seoDescription") || "").toString().trim();
+    const focusKeyword = (fd.get("focusKeyword") || "").toString().trim();
 
     setPublishLoading(true);
     showFeedback("", "");
@@ -1824,13 +2035,17 @@ if (postForm) {
     try {
       const payload = {
         title,
+        slug: cleanSlug || undefined,
         category: fd.get("category")?.toString() || "Stories",
         author: fd.get("author")?.toString().trim() || "RYDA Team",
         summary,
         content: contentHtml,
         featured_image: uploadedImages[0]?.url || null,
         images: uploadedImages,
-        tags
+        tags,
+        seoTitle: seoTitle || undefined,
+        seoDescription: seoDescription || undefined,
+        focusKeyword: focusKeyword || undefined,
       };
 
       if (isUpdate) payload.id = editingPostId;
@@ -1967,7 +2182,7 @@ function buildPostRow(post) {
   const imageCount = (post.images && post.images.length) || (post.featured_image ? 1 : 0);
   const thumbUrl = post.featured_image || (Array.isArray(post.images) && post.images[0]?.url) || "";
   const views = Number(postViewMap[post.id] || 0);
-  const href = `/newsroom/${encodeURIComponent(post.slug || post.id)}`;
+  const href = `/${encodeURIComponent(post.slug || post.id)}`;
   return `
   <div class="post-row post-row-with-thumb">
     <div class="post-row-thumb">
@@ -1993,12 +2208,15 @@ function buildPostRow(post) {
 async function duplicatePostToEditor(id) {
   await loadPostForEdit(id);
   editingPostId = null;
+  slugManuallyEdited = false;
   const titleEl = document.getElementById("f-title");
   if (titleEl && titleEl.value) titleEl.value = `${titleEl.value} (Copy)`;
+  if (slugInput && titleEl) slugInput.value = slugifyClient(titleEl.value, false);
   if (publishBtnText) publishBtnText.textContent = "Publish Post";
   if (editingBanner) editingBanner.hidden = true;
   if (editorPanelHeading) editorPanelHeading.textContent = "Publish Story or Article (Cloned Draft)";
   if (editorPanelSub) editorPanelSub.textContent = "Cloned from existing post — update details and publish as a new story.";
+  updateSeoPreviewAndScore();
   saveDraft();
   showFeedback("Cloned post into a new draft. Edit and click Publish Post.", "success");
 }
@@ -2013,9 +2231,14 @@ async function loadPostForEdit(id) {
     const set = (elId, val) => { const el = document.getElementById(elId); if (el) el.value = val || ""; };
 
     set("f-title", post.title);
+    set("f-slug", slugifyClient(post.slug || post.title, true));
     set("f-author", post.author);
     set("f-summary", post.summary);
-    set("f-tags", Array.isArray(post.tags) ? post.tags.join(", ") : post.tags);
+    set("f-seo-title", post.seoTitle || "");
+    set("f-seo-description", post.seoDescription || "");
+    set("f-focus-keyword", post.focusKeyword || "");
+    set("f-tags", normalizeTagsClient(post.tags).join(", "));
+    slugManuallyEdited = true;
 
     const sel = document.getElementById("f-category");
     if (sel && post.category) sel.value = post.category;
@@ -2031,6 +2254,9 @@ async function loadPostForEdit(id) {
       : (post.featured_image ? [{ url: post.featured_image, caption: "", credit: "" }] : []);
 
     renderGallery();
+    updateEditorWordCount();
+    charCountEls.forEach(el => updateCharCount(el));
+    updateSeoPreviewAndScore();
     if (publishBtnText) publishBtnText.textContent = "Update Post";
     if (editingBanner) editingBanner.hidden = false;
     if (editingBannerTitle) editingBannerTitle.textContent = `"${post.title}"`;
@@ -2200,7 +2426,7 @@ function renderAnalytics(s) {
 
   const rows = posts.slice(0, 25).map((p, i) => {
     const post = byId[p.id];
-    const href = `/newsroom/${encodeURIComponent(post.slug || post.id)}`;
+    const href = `/${encodeURIComponent(post.slug || post.id)}`;
     const share = t.articleViews ? ((p.views / t.articleViews) * 100).toFixed(1) : "0.0";
     return `
       <tr>
@@ -2378,11 +2604,15 @@ async function refreshAdminHealth() {
     const stats = statsRes && statsRes.ok ? await statsRes.json() : null;
     const stor = storageRes && storageRes.ok ? await storageRes.json() : null;
     allPosts = Array.isArray(posts) ? posts : [];
-    const storageMode = stor?.hasBlob ? "Vercel Blob + Redis" : (stats?.storage || stor?.storage || "unknown");
+    const storageMode = stor?.hasBlob ? "Vercel Blob (1 GB CDN) + Redis" : (stats?.storage || stor?.storage || "unknown");
     const isPersistent = String(storageMode).toLowerCase().includes("redis") || stor?.hasBlob;
     const memText = stor?.memory?.usedHuman
-      ? `${stor.memory.usedHuman}${stor.memory.maxHuman && stor.memory.maxHuman !== "0B" ? " / " + stor.memory.maxHuman : ""}`
-      : `${stor?.storedImagesMB ?? "?"} MB images`;
+      ? `${stor.memory.usedHuman}${stor.memory.maxHuman ? " / " + stor.memory.maxHuman : ""}`
+      : `${stor?.storedImagesMB ?? "?"} MB`;
+    const blobText = stor?.blobStats
+      ? `${stor.blobStats.sizeMB} MB / ${stor.blobStats.quotaMB} MB (${stor.blobStats.count} files)`
+      : (stor?.hasBlob ? "Connected" : "Not configured");
+    const seoIssues = (stor?.seoStats?.legacySlugPosts || 0) + (stor?.seoStats?.messyTagPosts || 0);
     adminHealthStatus.innerHTML = `
       <div class="health-grid">
         <div class="health-stat">
@@ -2390,12 +2620,20 @@ async function refreshAdminHealth() {
           <strong class="${isPersistent ? "health-ok" : "health-warn"}">${esc(storageMode)}</strong>
         </div>
         <div class="health-stat">
-          <span class="health-label">Cloud Memory / Images</span>
-          <strong>${esc(memText)} (${stor?.storedImages ?? 0} files)</strong>
+          <span class="health-label">Redis RAM</span>
+          <strong>${esc(memText)} (${stor?.storedImages ?? 0} inline photos)</strong>
+        </div>
+        <div class="health-stat">
+          <span class="health-label">Cloud Blob Storage</span>
+          <strong class="health-ok">${esc(blobText)}</strong>
         </div>
         <div class="health-stat">
           <span class="health-label">Unused / Orphan Images</span>
           <strong class="${(stor?.orphanImages || 0) > 0 ? "health-warn" : "health-ok"}">${stor?.orphanImages ?? 0} (${stor?.orphanMB ?? 0} MB)</strong>
+        </div>
+        <div class="health-stat">
+          <span class="health-label">SEO Status</span>
+          <strong class="${seoIssues > 0 ? "health-warn" : "health-ok"}">${seoIssues > 0 ? `${stor?.seoStats?.legacySlugPosts || 0} legacy URLs` : "All Articles SEO Ready"}</strong>
         </div>
         <div class="health-stat">
           <span class="health-label">Active Posts &amp; Views</span>
@@ -2430,6 +2668,72 @@ async function refreshAdminHealth() {
   } catch (err) {
     adminHealthStatus.innerHTML = `<span style="color:var(--danger)">Could not check system status: ${esc(err.message)}</span>`;
   }
+}
+
+if (migrateBlobBtn) {
+  migrateBlobBtn.addEventListener("click", async () => {
+    if (!confirm("Move all images stored in Redis RAM over to persistent Vercel Blob CDN and free Redis memory?")) return;
+    migrateBlobBtn.disabled = true;
+    if (adminStorageFb) {
+      adminStorageFb.hidden = false;
+      adminStorageFb.className = "upload-status is-loading";
+      adminStorageFb.textContent = "Migrating Redis images to Cloud Blob CDN (please wait)…";
+    }
+    try {
+      const res = await fetch("/api/admin/storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-writer-token": writerToken },
+        body: JSON.stringify({ action: "migrate-to-blob" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Migration failed");
+      if (adminStorageFb) {
+        adminStorageFb.className = "upload-status success";
+        adminStorageFb.textContent = `✓ Migrated ${data.migratedCount} photo(s) to Cloud Blob, removed ${data.deletedOrphans} orphan(s), freed ${data.freedRedisMB} MB Redis RAM across ${data.updatedPosts} post(s).`;
+      }
+      refreshAdminHealth();
+    } catch (err) {
+      if (adminStorageFb) {
+        adminStorageFb.className = "upload-status error";
+        adminStorageFb.textContent = "✗ " + err.message;
+      }
+    } finally {
+      migrateBlobBtn.disabled = false;
+    }
+  });
+}
+
+if (seoMigrateBtn) {
+  seoMigrateBtn.addEventListener("click", async () => {
+    if (!confirm("Upgrade all existing articles with clean SEO URLs, normalized tags, semantic paragraphs, and clean meta descriptions? (Old URLs will automatically redirect.)")) return;
+    seoMigrateBtn.disabled = true;
+    if (adminStorageFb) {
+      adminStorageFb.hidden = false;
+      adminStorageFb.className = "upload-status is-loading";
+      adminStorageFb.textContent = "Upgrading all articles for Rank Math-grade SEO…";
+    }
+    try {
+      const res = await fetch("/api/admin/storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-writer-token": writerToken },
+        body: JSON.stringify({ action: "seo-migrate" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "SEO migration failed");
+      if (adminStorageFb) {
+        adminStorageFb.className = "upload-status success";
+        adminStorageFb.textContent = `✓ Upgraded ${data.upgradedCount} of ${data.totalPosts} article(s) to clean SEO URLs, tags & structured HTML.`;
+      }
+      refreshAdminHealth();
+    } catch (err) {
+      if (adminStorageFb) {
+        adminStorageFb.className = "upload-status error";
+        adminStorageFb.textContent = "✗ " + err.message;
+      }
+    } finally {
+      seoMigrateBtn.disabled = false;
+    }
+  });
 }
 
 if (optimizeExistingBtn) {
@@ -2582,13 +2886,20 @@ function showUploadStatus(msg, type) {
   if (type === "loading") uploadStatus.classList.add("is-loading");
 }
 
-// Handle URL parameter edit (?edit=post-id)
+// Handle URL parameter edit (?edit=post-id) cleanly without racing auth
 function initWriter() {
-  const urlParams = new URLSearchParams(window.location.search);
-  const editId = urlParams.get("edit");
-  if (editId) {
-    loadPostForEdit(editId);
-  }
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const editId = urlParams.get("edit");
+    if (editId && !pendingEditId) {
+      pendingEditId = editId;
+    }
+    if (pendingEditId && dashboard && !dashboard.hidden) {
+      const idToLoad = pendingEditId;
+      pendingEditId = null;
+      loadPostForEdit(idToLoad);
+    }
+  } catch {}
 }
 
 if (document.readyState === "loading") {
