@@ -35,13 +35,21 @@ async function getPost(slugOrId) {
 
 export async function generateMetadata({ params }) {
   const rawSlug = params?.slug || '';
-  const cleanSlug = decodeURIComponent(rawSlug).toLowerCase().trim();
+  let decoded = rawSlug;
+  try { decoded = decodeURIComponent(rawSlug); } catch {}
+  const cleanSlug = decoded.replace(/\/+$/, '').toLowerCase().trim();
   if (!cleanSlug || cleanSlug.includes('.') || RESERVED_SLUGS.has(cleanSlug)) {
     return {};
   }
 
   const baseUrl = await resolveBaseUrl();
-  const post = await getPost(rawSlug);
+  const post = await getPost(decoded);
+  if (post) {
+    const canonicalSlug = (post.slug || post.id || '').trim();
+    if (canonicalSlug && cleanSlug !== canonicalSlug.toLowerCase()) {
+      permanentRedirect(`/${canonicalSlug}`);
+    }
+  }
   return buildArticleMetadata(post, baseUrl);
 }
 

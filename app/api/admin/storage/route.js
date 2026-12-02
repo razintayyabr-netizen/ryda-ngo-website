@@ -209,7 +209,7 @@ export async function GET(request) {
     let divContentPosts = 0;
     for (const p of posts) {
       if (!p.slug || /-(?=[a-z0-9]*\d)[a-z0-9]{6,9}$/.test(p.slug)) legacySlugPosts++;
-      if (Array.isArray(p.tags) && p.tags.some(t => String(t).includes('#') || (String(t).includes(' ') && String(t).split(/\s+/).length > 4))) messyTagPosts++;
+      if (Array.isArray(p.tags) && p.tags.some(t => String(t).includes('#') || String(t).length > 45)) messyTagPosts++;
       if (p.content && /<div/i.test(p.content)) divContentPosts++;
     }
 

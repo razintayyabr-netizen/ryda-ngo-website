@@ -16,8 +16,11 @@ async function resolveBaseUrl() {
 }
 
 export async function generateMetadata({ params }) {
-  const baseUrl = await resolveBaseUrl();
   const post = await getPostByIdOrSlug(params?.slug).catch(() => null);
+  if (post && (post.slug || post.id)) {
+    permanentRedirect(`/${post.slug || post.id}`);
+  }
+  const baseUrl = await resolveBaseUrl();
   return buildArticleMetadata(post, baseUrl);
 }
 
