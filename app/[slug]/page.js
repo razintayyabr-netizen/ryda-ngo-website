@@ -11,7 +11,7 @@ import {
   normalizeArticleContentHtml,
   normalizeTags,
 } from '@/lib/seo';
-import ArticleClient from '@/app/newsroom/[slug]/ArticleClient';
+import ArticleClient from '@/components/ArticleClient';
 
 export const revalidate = 60;
 
