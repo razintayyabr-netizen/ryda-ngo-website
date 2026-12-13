@@ -30,6 +30,18 @@ async function loadPosts() {
   return [...STATIC_NEWS].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 }
 
+function coverOf(p) {
+  if (!p) return '';
+  if (p.featured_image) return p.featured_image;
+  if (Array.isArray(p.images) && p.images.length) {
+    const f = p.images[0];
+    const u = typeof f === 'string' ? f : f && f.url;
+    if (u) return u;
+  }
+  const m = String(p.content || '').match(/<img[^>]+src=["']([^"']+)["']/i);
+  return m ? m[1] : '';
+}
+
 export default async function LatestNews() {
   const posts = (await loadPosts())
     .filter((p) => p && p.title)
@@ -53,9 +65,9 @@ export default async function LatestNews() {
 
         <div className="hm-news-grid">
           <Link href={leadHref} className="hm-news-lead">
-            {lead.featured_image && (
+            {coverOf(lead) && (
               <div className="hm-news-img">
-                <img src={photoUrl(lead.featured_image, 800)} srcSet={photoSrcSet(lead.featured_image, [480, 800, 1200])} sizes="(min-width: 960px) 55vw, 100vw" alt="" loading="lazy" decoding="async" width="800" height="500" />
+                <img src={photoUrl(coverOf(lead), 800)} srcSet={photoSrcSet(coverOf(lead), [480, 800, 1200])} sizes="(min-width: 960px) 55vw, 100vw" alt="" loading="lazy" decoding="async" width="800" height="500" />
               </div>
             )}
             <div className="hm-news-body">
@@ -71,9 +83,9 @@ export default async function LatestNews() {
           <div className="hm-news-list">
             {rest.slice(0, 4).map((p) => (
               <Link key={p.id || p.slug} href={`/${p.slug || p.id}`} className="hm-news-item">
-                {p.featured_image && (
+                {coverOf(p) && (
                   <div className="hm-news-thumb">
-                    <img src={photoUrl(p.featured_image, 320)} alt="" loading="lazy" decoding="async" width="160" height="120" />
+                    <img src={photoUrl(coverOf(p), 320)} alt="" loading="lazy" decoding="async" width="160" height="120" />
                   </div>
                 )}
                 <div>

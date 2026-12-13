@@ -4,6 +4,9 @@ import ContactForm from '@/components/ContactForm';
 import BackToTop from '@/components/BackToTop';
 import LatestNews from '@/components/home/LatestNews';
 import './home.css';
+import './home-editorial.css';
+
+const DONATE = 'mailto:ryda.rohingya@gmail.com?subject=Donation%20to%20RYDA';
 import { photoUrl, photoSrcSet } from '@/lib/photo';
 
 export const metadata = {
@@ -236,9 +239,10 @@ export default function Home() {
             and delivers humanitarian support where it matters most.
           </p>
           <div className="hm-actions">
-            <Link className="hm-btn hm-btn-primary" href="/#contact">Partner with us</Link>
-            <Link className="hm-btn hm-btn-ghost" href="/newsroom">Read our reports</Link>
+            <a className="hm-btn hm-btn-primary" href={DONATE}>Donate to RYDA</a>
+            <Link className="hm-btn hm-btn-ghost" href="/#contact">Partner with us</Link>
           </div>
+          <Link className="hm-hero-more" href="/newsroom">Read our latest reports <span aria-hidden="true">→</span></Link>
         </div>
         <div className="hm-wrap">
           <ul className="hm-stats" aria-label="RYDA at a glance">
@@ -302,18 +306,19 @@ export default function Home() {
             <h2 id="hm-prog-title">Our work</h2>
             <p>From documentation to youth leadership, from advocacy to emergency relief.</p>
           </div>
-          <div className="hm-prog-grid">
-            {programs.map((prog) => (
-              <article className="hm-prog" key={prog.title}>
-                <div className="hm-prog-top">
-                  <span className="hm-prog-icon" aria-hidden="true">{prog.icon}</span>
-                  <span className="hm-chip">{prog.tag}</span>
+          <ol className="hm-prog-grid">
+            {programs.map((prog, i) => (
+              <li className="hm-prog" key={prog.title}>
+                <span className="hm-prog-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                <span className="hm-prog-icon" aria-hidden="true">{prog.icon}</span>
+                <div className="hm-prog-text">
+                  <span className="hm-prog-tag">{prog.tag}</span>
+                  <h3>{prog.title}</h3>
+                  <p>{prog.desc}</p>
                 </div>
-                <h3>{prog.title}</h3>
-                <p>{prog.desc}</p>
-              </article>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
@@ -364,8 +369,8 @@ export default function Home() {
           <h2 id="hm-cta-title">Stand with Rohingya youth.</h2>
           <p>Partner with RYDA, volunteer your skills, or help us tell the stories the world needs to hear.</p>
           <div className="hm-actions">
-            <Link className="hm-btn hm-btn-primary" href="/#contact">Get in touch</Link>
-            <Link className="hm-btn hm-btn-ghost" href="/newsroom">Read the newsroom</Link>
+            <a className="hm-btn hm-btn-primary" href={DONATE}>Donate to RYDA</a>
+            <Link className="hm-btn hm-btn-ghost" href="/#contact">Partner or volunteer</Link>
           </div>
         </div>
       </section>
