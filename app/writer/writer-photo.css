@@ -118,3 +118,11 @@ html.wr-zoomed .sidebar {
 }
 html.wr-zoomed .ipm-dialog { max-height: calc(var(--wr-vh, 100vh) * 0.92) !important; }
 html.wr-zoomed .wr-sheet { max-height: calc(var(--wr-vh, 100vh) * 0.9); overflow-y: auto; }
+
+/* Typing on a phone: Publish bar stops floating, Photo button hides */
+@media (max-width: 768px) {
+  body.wr-typing .form-actions { position: static !important; box-shadow: none !important; }
+  body.wr-typing .wr-photo-fab { display: none !important; }
+}
+html.wr-phone body.wr-typing .form-actions { position: static !important; box-shadow: none !important; }
+html.wr-phone body.wr-typing .wr-photo-fab { display: none !important; }
