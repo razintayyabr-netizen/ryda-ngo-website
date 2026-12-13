@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import NewsroomClient from './NewsroomClient';
+import './newsroom.css';
 
 export const metadata = {
   title: 'Newsroom — Updates, Statements & Reports',
