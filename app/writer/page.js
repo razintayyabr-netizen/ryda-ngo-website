@@ -2,6 +2,7 @@ import Script from 'next/script';
 import BlobUploadBridge from './BlobUploadBridge';
 import './writer.css';
 import './writer-light.css';
+import './writer-wix.css';
 
 export const metadata = {
   title: 'RYDA Writer Panel — Publish News, Stories & Updates',
