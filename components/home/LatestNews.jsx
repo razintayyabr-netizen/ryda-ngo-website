@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import * as store from '@/lib/postsStore';
 import STATIC_NEWS from '@/lib/staticNews';
+import { photoUrl, photoSrcSet } from '@/lib/photo';
 
 function stripHtml(html = '') {
   return String(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -54,7 +55,7 @@ export default async function LatestNews() {
           <Link href={leadHref} className="hm-news-lead">
             {lead.featured_image && (
               <div className="hm-news-img">
-                <img src={lead.featured_image} alt="" loading="lazy" decoding="async" width="800" height="500" />
+                <img src={photoUrl(lead.featured_image, 800)} srcSet={photoSrcSet(lead.featured_image, [480, 800, 1200])} sizes="(min-width: 960px) 55vw, 100vw" alt="" loading="lazy" decoding="async" width="800" height="500" />
               </div>
             )}
             <div className="hm-news-body">
@@ -72,7 +73,7 @@ export default async function LatestNews() {
               <Link key={p.id || p.slug} href={`/${p.slug || p.id}`} className="hm-news-item">
                 {p.featured_image && (
                   <div className="hm-news-thumb">
-                    <img src={p.featured_image} alt="" loading="lazy" decoding="async" width="160" height="120" />
+                    <img src={photoUrl(p.featured_image, 320)} alt="" loading="lazy" decoding="async" width="160" height="120" />
                   </div>
                 )}
                 <div>

@@ -1,0 +1,237 @@
+/* RYDA Writer — refined theme layer (loaded after writer.css and writer-mobile.css).
+   Visual polish only: colors, surfaces, type, focus states, sticky actions. */
+
+body {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(15,166,147,0.07), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(200,149,42,0.05), transparent 60%),
+    #0B0F15;
+  -webkit-font-smoothing: antialiased;
+}
+html body { overflow: visible; overflow-x: clip; }
+body .main-panel { background: transparent; overflow: visible; overflow-x: clip; }
+
+/* Sidebar */
+body .sidebar {
+  background: linear-gradient(180deg, rgba(19,25,32,0.96), rgba(13,18,24,0.98));
+  border-right: 1px solid rgba(255,255,255,0.06);
+}
+body .sidebar-brand { padding: 22px 18px 20px; }
+body .sidebar-brand img {
+  background: linear-gradient(135deg, rgba(15,166,147,0.22), rgba(11,77,65,0.30));
+  box-shadow: 0 0 0 1px rgba(15,166,147,0.25);
+}
+body .sb-link {
+  position: relative;
+  border-radius: 10px;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+body .sb-link svg { opacity: 0.75; transition: opacity 120ms; }
+body .sb-link:hover svg, body .sb-link.is-active svg { opacity: 1; }
+body .sb-link.is-active {
+  background: linear-gradient(90deg, rgba(15,166,147,0.20), rgba(15,166,147,0.06));
+  color: #7FE7DA;
+  box-shadow: inset 0 0 0 1px rgba(15,166,147,0.22);
+}
+body .sb-link.is-active::before {
+  content: "";
+  position: absolute;
+  left: -10px; top: 9px; bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #0FA693;
+}
+
+/* Page header */
+body .panel { max-width: 920px; margin: 0 auto; }
+body .panel-header { border-bottom: 0; padding-bottom: 4px; margin-bottom: 28px; }
+body .panel-header h1 {
+  font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+  letter-spacing: -0.01em;
+  background: linear-gradient(180deg, #ffffff, rgba(220,235,240,0.82));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+body .panel-header p { max-width: 60ch; }
+
+/* The editor form becomes one calm card */
+body .editor-form {
+  background: rgba(22,29,40,0.72);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 20px;
+  padding: clamp(18px, 3vw, 34px);
+  box-shadow: 0 30px 80px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+/* Labels and fields */
+body .field-group label,
+body .editor-form div:has(> #f-tags) > label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(200,215,230,0.70);
+}
+body .field-group label .req { color: #2BD3BE; }
+body .editor-form input[type="text"],
+body .editor-form input[type="url"],
+body .editor-form input[type="search"],
+body .editor-form select,
+body .editor-form textarea,
+body .posts-search,
+body .login-field input {
+  background: rgba(10,14,20,0.55);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 12px;
+  transition: border-color 160ms, box-shadow 160ms, background 160ms;
+}
+body .editor-form input:hover,
+body .editor-form select:hover,
+body .editor-form textarea:hover { border-color: rgba(255,255,255,0.18); }
+body .editor-form input:focus,
+body .editor-form select:focus,
+body .editor-form textarea:focus,
+body .posts-search:focus,
+body .login-field input:focus {
+  outline: none;
+  background: rgba(10,14,20,0.80);
+  border-color: rgba(15,166,147,0.65);
+  box-shadow: 0 0 0 4px rgba(15,166,147,0.14);
+}
+
+/* Headline reads like a headline while you type it */
+body #f-title {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 600;
+  min-height: 58px;
+  color: #fff;
+}
+
+/* Editor: toolbar sticks while you write, writing area feels like a page */
+body .editor-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: rgba(26,34,50,0.92);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-color: rgba(255,255,255,0.10);
+  border-radius: 14px 14px 0 0;
+  padding: 8px 10px;
+}
+body .tool-btn { border-radius: 8px; }
+body .rich-editor {
+  background: rgba(8,12,18,0.55);
+  border-color: rgba(255,255,255,0.10);
+  border-radius: 0 0 14px 14px;
+  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+  font-size: 1.06rem;
+  line-height: 1.85;
+  padding: clamp(16px, 2.6vw, 28px);
+  min-height: 340px;
+}
+body .rich-editor p { line-height: 1.85; }
+body .editor-stat-pill,
+body .editor-save-pill,
+body .editor-sync-pill { border-radius: 999px; }
+
+/* Photo dropzone */
+body .upload-dropzone {
+  border-radius: 16px;
+  border: 1.5px dashed rgba(15,166,147,0.40);
+  background: linear-gradient(180deg, rgba(15,166,147,0.06), rgba(15,166,147,0.02));
+  transition: border-color 160ms, background 160ms;
+}
+body .upload-dropzone:hover {
+  border-color: rgba(15,166,147,0.75);
+  background: linear-gradient(180deg, rgba(15,166,147,0.10), rgba(15,166,147,0.04));
+}
+
+/* SEO box */
+body .seo-panel-box {
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(10,14,20,0.45);
+}
+
+/* Buttons */
+body .btn { letter-spacing: 0.01em; }
+body .btn-primary {
+  background: linear-gradient(135deg, #0FA693, #0B6E60);
+  box-shadow: 0 8px 24px rgba(15,166,147,0.28), inset 0 1px 0 rgba(255,255,255,0.18);
+}
+body .btn-primary:hover:not(:disabled) { box-shadow: 0 12px 30px rgba(15,166,147,0.38), inset 0 1px 0 rgba(255,255,255,0.22); }
+body .btn-outline { border-color: rgba(255,255,255,0.14); color: rgba(220,230,240,0.78); }
+body .btn:focus-visible,
+body .sb-link:focus-visible,
+body .tool-btn:focus-visible {
+  outline: 2px solid #2BD3BE;
+  outline-offset: 2px;
+}
+
+/* Publish bar stays in reach at the bottom of the form */
+body .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 7;
+  margin: 26px calc(-1 * clamp(18px, 3vw, 34px)) calc(-1 * clamp(18px, 3vw, 34px));
+  padding: 14px clamp(18px, 3vw, 34px);
+  background: rgba(14,19,27,0.90);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(255,255,255,0.08);
+  border-radius: 0 0 20px 20px;
+}
+
+/* Lists of posts and messages */
+body .post-row {
+  border-radius: 14px;
+  transition: border-color 160ms, background 160ms, transform 160ms;
+}
+body .post-row:hover { border-color: rgba(15,166,147,0.35); }
+
+/* Login */
+body .login-screen {
+  background:
+    radial-gradient(700px 420px at 50% -5%, rgba(15,166,147,0.16), transparent 65%),
+    radial-gradient(600px 400px at 50% 110%, rgba(200,149,42,0.08), transparent 60%),
+    #0B0F15;
+}
+body .login-card {
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(24,32,44,0.94), rgba(17,23,32,0.96));
+  border: 1px solid rgba(255,255,255,0.09);
+  box-shadow: 0 40px 100px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+
+/* Phones */
+@media (max-width: 768px) {
+  body .editor-form {
+    padding: 16px 14px;
+    border-radius: 16px;
+    margin: 0 -4px;
+  }
+  body .editor-toolbar { top: 68px; }
+  body .form-actions {
+    margin: 22px -14px -16px;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+    border-radius: 0 0 16px 16px;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  body .form-actions .btn { width: auto; }
+  body .form-actions #publish-btn { flex: 1; }
+  body .form-actions #draft-clear { padding: 0 16px; }
+  body #f-title { font-size: 1.15rem; }
+  body .rich-editor { font-size: 17px; padding: 16px; }
+  body .sb-link.is-active::before { left: -10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .btn, body .sb-link, body .post-row { transition: none; }
+  body .btn:hover:not(:disabled) { transform: none; }
+}

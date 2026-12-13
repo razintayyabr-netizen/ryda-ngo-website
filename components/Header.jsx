@@ -51,13 +51,13 @@ export default function Header() {
             <Link href="/newsroom" className={isActive('/newsroom') ? 'active' : ''}>Newsroom</Link>
             <Link href="/#values" className={isActive('/#values') ? 'active' : ''}>Values</Link>
             <Link href="/#contact" className={isActive('/#contact') ? 'active' : ''}>Contact</Link>
-            <Link href="https://donate.stripe.com" target="_blank" rel="noreferrer" className="is-nav-donate">
+            <Link href="mailto:ryda.rohingya@gmail.com?subject=Donation%20to%20RYDA" className="is-nav-donate">
               Donate
             </Link>
           </nav>
 
           <div className="is-mobile-actions">
-            <Link href="https://donate.stripe.com" target="_blank" rel="noreferrer" className="is-mobile-donate">
+            <Link href="mailto:ryda.rohingya@gmail.com?subject=Donation%20to%20RYDA" className="is-mobile-donate">
               Donate
             </Link>
             <button
@@ -83,7 +83,7 @@ export default function Header() {
           <Link href="/newsroom" className={isActive('/newsroom') ? 'active' : ''} onClick={() => setMenuOpen(false)}>Newsroom</Link>
           <Link href="/#values" className={isActive('/#values') ? 'active' : ''} onClick={() => setMenuOpen(false)}>Values</Link>
           <Link href="/#contact" className={isActive('/#contact') ? 'active' : ''} onClick={() => setMenuOpen(false)}>Contact</Link>
-          <Link href="https://donate.stripe.com" target="_blank" rel="noreferrer" className="is-mobile-donate-btn" onClick={() => setMenuOpen(false)}>
+          <Link href="mailto:ryda.rohingya@gmail.com?subject=Donation%20to%20RYDA" className="is-mobile-donate-btn" onClick={() => setMenuOpen(false)}>
             Donate Now
           </Link>
         </nav>

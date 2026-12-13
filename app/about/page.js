@@ -151,7 +151,7 @@ export default function AboutPage() {
             <h2>Partner With Us</h2>
             <p>Join RYDA in our mission to empower Rohingya youth, document violations, and deliver humanitarian aid to those who need it most.</p>
             <div className="about-cta-actions">
-              <Link className="is-btn-donate" href="https://donate.stripe.com" target="_blank" rel="noreferrer">
+              <Link className="is-btn-donate" href="mailto:ryda.rohingya@gmail.com?subject=Donation%20to%20RYDA">
                 <svg viewBox="0 0 20 20" fill="none" width="16" height="16"><path d="M10 15V5M10 5L6.5 8.5M10 5L13.5 8.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
                 Donate Now
               </Link>

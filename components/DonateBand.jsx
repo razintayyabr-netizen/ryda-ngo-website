@@ -7,7 +7,7 @@ export default function DonateBand() {
           <p>Your support enables RYDA to document violations, train leaders, and deliver aid. Every contribution makes a real difference.</p>
         </div>
         <div className="is-donate-actions">
-          <a href="https://donate.stripe.com" target="_blank" rel="noreferrer" className="is-donate-white">
+          <a href="mailto:ryda.rohingya@gmail.com?subject=Donation%20to%20RYDA" className="is-donate-white">
             Donate Now
           </a>
           <a href="mailto:ryda.rohingya@gmail.com?subject=Partnership%20Inquiry" className="is-donate-outline">

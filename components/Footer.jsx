@@ -21,7 +21,7 @@ export default function Footer() {
           <div className="is-footer-col">
             <h4>Get Involved</h4>
             <ul>
-              <li><Link href="https://donate.stripe.com" target="_blank" rel="noreferrer">Donate</Link></li>
+              <li><Link href="mailto:ryda.rohingya@gmail.com?subject=Donation%20to%20RYDA">Donate</Link></li>
               <li><Link href="/#contact">Partner With Us</Link></li>
               <li><Link href="/#contact">Volunteer</Link></li>
               <li><Link href="/#contact">Media Inquiries</Link></li>

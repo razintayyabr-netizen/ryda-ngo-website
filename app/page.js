@@ -4,6 +4,7 @@ import ContactForm from '@/components/ContactForm';
 import BackToTop from '@/components/BackToTop';
 import LatestNews from '@/components/home/LatestNews';
 import './home.css';
+import { photoUrl, photoSrcSet } from '@/lib/photo';
 
 export const metadata = {
   alternates: {
@@ -225,7 +226,7 @@ export default function Home() {
     <main className="hm">
       {/* HERO */}
       <section className="hm-hero" aria-labelledby="hm-hero-title">
-        <img className="hm-hero-img" src={PHOTOS.hero} alt="" fetchPriority="high" decoding="async" width="1600" height="1000" />
+        <img className="hm-hero-img" src={photoUrl(PHOTOS.hero, 1200)} srcSet={photoSrcSet(PHOTOS.hero, [640, 1200, 1600])} sizes="100vw" alt="" fetchPriority="high" decoding="async" width="1600" height="1000" />
         <div className="hm-hero-shade" aria-hidden="true"></div>
         <div className="hm-wrap hm-hero-inner">
           <span className="hm-badge">Rohingya-led · Cox&apos;s Bazar, Bangladesh</span>
@@ -265,7 +266,7 @@ export default function Home() {
       <section className="hm-section" id="about" aria-labelledby="hm-about-title">
         <div className="hm-wrap hm-split">
           <figure className="hm-split-media">
-            <img src={PHOTOS.about} alt="Participants at a RYDA human rights training session" loading="lazy" decoding="async" width="900" height="700" />
+            <img src={photoUrl(PHOTOS.about, 800)} srcSet={photoSrcSet(PHOTOS.about, [480, 800, 1200])} sizes="(min-width: 960px) 45vw, 100vw" alt="Participants at a RYDA human rights training session" loading="lazy" decoding="async" width="900" height="700" />
             <figcaption>Photo: RYDA</figcaption>
           </figure>
           <div className="hm-split-text">
@@ -330,7 +331,7 @@ export default function Home() {
           <div className="hm-gallery">
             {PHOTOS.field.map((src, i) => (
               <figure key={src} className={i === 0 ? 'is-wide' : ''}>
-                <img src={src} alt="RYDA human rights training session" loading="lazy" decoding="async" width="800" height="600" />
+                <img src={photoUrl(src, 800)} srcSet={photoSrcSet(src, [480, 800])} sizes="(min-width: 960px) 33vw, (min-width: 640px) 50vw, 100vw" alt="RYDA human rights training session" loading="lazy" decoding="async" width="800" height="600" />
               </figure>
             ))}
           </div>
