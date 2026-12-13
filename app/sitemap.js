@@ -37,12 +37,15 @@ export default async function sitemap() {
   let postEntries = [];
   try {
     const posts = await getAllActivePosts();
-    postEntries = posts.map(post => ({
-      url: `${baseUrl}/${post.slug || post.id}`,
-      lastModified: post.updatedAt || post.date || post.createdAt ? new Date(post.updatedAt || post.date || post.createdAt) : new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.85,
-    }));
+    postEntries = posts.map(post => {
+      const slug = encodeURIComponent(String(post.slug || post.id || '').replace(/^\/+|\/+$/g, '').trim());
+      return {
+        url: `${baseUrl}/${slug}`,
+        lastModified: post.updatedAt || post.date || post.createdAt ? new Date(post.updatedAt || post.date || post.createdAt) : new Date(),
+        changeFrequency: 'weekly',
+        priority: 0.85,
+      };
+    });
   } catch (e) {
     console.error('Error loading posts for sitemap:', e);
   }

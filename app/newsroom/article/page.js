@@ -1,55 +1,20 @@
-'use client';
+import { permanentRedirect, redirect } from 'next/navigation';
+import { getPostByIdOrSlug } from '@/lib/postsStore';
 
-import { useEffect, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
-function RedirectContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const id = searchParams.get('id');
+export default async function ArticleRedirectPage({ searchParams }) {
+  const rawId = typeof searchParams?.id === 'string' ? searchParams.id.trim() : '';
+  if (!rawId) {
+    redirect('/newsroom');
+  }
 
-  useEffect(() => {
-    let active = true;
-    async function go() {
-      if (!id) {
-        router.replace('/newsroom');
-        return;
-      }
-      try {
-        const res = await fetch(`/api/posts?id=${encodeURIComponent(id)}`);
-        if (res.ok && active) {
-          const post = await res.json();
-          if (post?.slug || post?.id) {
-            router.replace(`/${encodeURIComponent(post.slug || post.id)}`);
-            return;
-          }
-        }
-      } catch {}
-      if (active) {
-        router.replace(`/${encodeURIComponent(id)}`);
-      }
-    }
-    go();
-    return () => { active = false; };
-  }, [id, router]);
+  const post = await getPostByIdOrSlug(rawId).catch(() => null);
+  if (post && (post.slug || post.id)) {
+    const slug = String(post.slug || post.id).replace(/^\/+|\/+$/g, '').trim();
+    permanentRedirect(`/${encodeURIComponent(slug)}`);
+  }
 
-  return (
-    <div className="article-loading">
-      <div className="article-loading-spinner"></div>
-      <p>Redirecting to article…</p>
-    </div>
-  );
-}
-
-export default function ArticleRedirectPage() {
-  return (
-    <Suspense fallback={
-      <div className="article-loading">
-        <div className="article-loading-spinner"></div>
-        <p>Loading…</p>
-      </div>
-    }>
-      <RedirectContent />
-    </Suspense>
-  );
+  redirect('/newsroom');
 }

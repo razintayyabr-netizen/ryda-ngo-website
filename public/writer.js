@@ -2094,7 +2094,7 @@ async function fetchPosts() {
 
   try {
     const [res, viewsRes] = await Promise.all([
-      fetch("/api/posts"),
+      fetch("/api/posts", { cache: "no-store" }),
       fetch("/api/views?all=1", { cache: "no-store" }).catch(() => null),
     ]);
     if (!res.ok) throw new Error("Failed to fetch");
@@ -2182,7 +2182,8 @@ function buildPostRow(post) {
   const imageCount = (post.images && post.images.length) || (post.featured_image ? 1 : 0);
   const thumbUrl = post.featured_image || (Array.isArray(post.images) && post.images[0]?.url) || "";
   const views = Number(postViewMap[post.id] || 0);
-  const href = `/${encodeURIComponent(post.slug || post.id)}`;
+  const cleanSeg = String(post.slug || post.id || "").replace(/^\/+|\/+$/g, "").trim();
+  const href = `/${encodeURIComponent(cleanSeg)}`;
   return `
   <div class="post-row post-row-with-thumb">
     <div class="post-row-thumb">
@@ -2223,7 +2224,7 @@ async function duplicatePostToEditor(id) {
 
 async function loadPostForEdit(id) {
   try {
-    const res = await fetch(`/api/posts?id=${encodeURIComponent(id)}`);
+    const res = await fetch(`/api/posts?id=${encodeURIComponent(id)}`, { cache: "no-store" });
     if (!res.ok) throw new Error("Failed to fetch post");
     const post = await res.json();
 
