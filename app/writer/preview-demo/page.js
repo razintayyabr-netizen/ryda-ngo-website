@@ -2,6 +2,7 @@ import Script from 'next/script';
 import BlobUploadBridge from '../BlobUploadBridge';
 import '../writer.css';
 import '../writer-light.css';
+import '../writer-wix.css';
 
 export const metadata = { title: 'Writer preview (test only)', robots: { index: false, follow: false } };
 
