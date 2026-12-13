@@ -300,3 +300,114 @@ html body .wr-sheet-main { background: linear-gradient(135deg, #0A9A87, #08705F)
 html body .wr-sheet-label { color: #64748B; }
 html body .wr-thumb { background: #EEF2F6; border-color: #E2E8F0; }
 html body .wr-sheet-row button { background: #F8FAFC; color: #1F2937; border-color: #D5DDE6; }
+
+/* ─── Simple Writer: ＋ Add button, Add menu, plain sections ─── */
+html body .wr-simple-toolbar { gap: 6px; align-items: center; }
+html body .wr-add-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 16px; border-radius: 999px;
+  background: linear-gradient(135deg, #0A9A87, #08705F); color: #FFFFFF;
+  border: 0; font: 700 0.95rem/1 inherit; letter-spacing: 0.01em; cursor: pointer;
+  box-shadow: 0 6px 16px rgba(10,143,126,0.28);
+}
+html body .wr-add-btn:hover { filter: brightness(1.06); }
+html body .wr-add-btn:focus-visible { outline: 3px solid rgba(10,143,126,0.35); outline-offset: 2px; }
+html body .wr-more-tools { display: none !important; }
+
+html body .wr-add-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 6px 0 12px; }
+@media (min-width: 560px) { html body .wr-add-grid { grid-template-columns: 1fr 1fr; } }
+html body .wr-add-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 12px 14px; min-height: 60px; border-radius: 14px; cursor: pointer;
+  background: #F8FAFC; border: 1px solid #E2E8F0; color: #0F172A; font: inherit;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+html body .wr-add-item:hover, html body .wr-add-item:focus-visible { background: #F0FBF8; border-color: #0A8F7E; outline: none; }
+html body .wr-add-item:active { transform: scale(0.99); }
+html body .wr-add-icon {
+  flex: 0 0 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: #E6F6F3; color: #076B5E; font: 700 1.15rem/1 Georgia, serif;
+}
+html body .wr-add-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html body .wr-add-text strong { font-size: 0.98rem; color: #0F172A; }
+html body .wr-add-text small { font-size: 0.84rem; color: #52606F; }
+
+html body .wr-url-details { margin-top: 10px; }
+html body .wr-url-details > summary,
+html body .wr-advanced > summary { cursor: pointer; list-style: none; color: #076B5E; font-weight: 600; font-size: 0.92rem; }
+html body .wr-url-details > summary::-webkit-details-marker,
+html body .wr-advanced > summary::-webkit-details-marker { display: none; }
+html body .wr-url-details > summary::before { content: "＋ "; }
+html body .wr-url-details[open] > summary { margin-bottom: 8px; }
+
+html body .wr-advanced {
+  margin: 8px 0 4px; border: 1px solid #E2E8F0; border-radius: 14px; background: #FFFFFF;
+}
+html body .wr-advanced > summary {
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 44px 14px 16px; position: relative; color: #0F172A;
+}
+html body .wr-advanced > summary span { font-size: 0.98rem; }
+html body .wr-advanced > summary small { font-weight: 400; color: #64748B; font-size: 0.84rem; }
+html body .wr-advanced > summary::after {
+  content: "▾"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: #64748B; transition: transform .2s;
+}
+html body .wr-advanced[open] > summary::after { transform: translateY(-50%) rotate(180deg); }
+html body .wr-advanced > .seo-panel-box { margin: 0 12px 12px; }
+html body .wr-optional { font-weight: 400; color: #64748B; font-size: 0.84em; margin-left: 4px; }
+
+/* Photo with quote, in the editor and in Preview */
+html body .rich-editor figure.photo-quote,
+html body .preview-body figure.photo-quote {
+  display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 0; align-items: stretch;
+  margin: 1.6em 0; border-radius: 16px; overflow: hidden; background: #0F2A33; color: #FFFFFF;
+}
+html body .rich-editor figure.photo-quote img,
+html body .preview-body figure.photo-quote img { width: 100%; height: 100%; min-height: 220px; object-fit: cover; display: block; margin: 0; border-radius: 0; }
+html body .rich-editor figure.photo-quote blockquote,
+html body .preview-body figure.photo-quote blockquote {
+  margin: 0; padding: 26px 24px; border: 0; background: transparent; display: flex; flex-direction: column; justify-content: center; gap: 14px;
+}
+html body .rich-editor figure.photo-quote blockquote p,
+html body .preview-body figure.photo-quote blockquote p { margin: 0; font: italic 500 1.3rem/1.45 Georgia, "Times New Roman", serif; color: #FFFFFF; }
+html body .rich-editor figure.photo-quote blockquote p::before,
+html body .preview-body figure.photo-quote blockquote p::before { content: "“"; display: block; font-size: 3rem; line-height: 0.6; color: #F2B544; margin-bottom: 8px; }
+html body .rich-editor figure.photo-quote cite,
+html body .preview-body figure.photo-quote cite { font-style: normal; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.04em; text-transform: uppercase; color: #F2B544; }
+@media (max-width: 560px) {
+  html body .rich-editor figure.photo-quote,
+  html body .preview-body figure.photo-quote { grid-template-columns: 1fr; }
+  html body .rich-editor figure.photo-quote img,
+  html body .preview-body figure.photo-quote img { min-height: 0; aspect-ratio: 4 / 3; height: auto; }
+}
+
+/* Add-a-block menu: groups and line icons */
+html body .wr-add-sheet { max-height: 86vh; overflow-y: auto; }
+html body .wr-add-group { margin-top: 6px; }
+html body .wr-add-group-title { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748B; margin: 10px 2px 6px; }
+html body .wr-add-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Full-width photos in the story, like the published page */
+html body .rich-editor figure.article-inline-image.align-center { margin: 1.4em 0; }
+html body .rich-editor figure.article-inline-image.align-center img { width: 100%; height: auto; border-radius: 12px; }
+
+/* Gallery block */
+html body .rich-editor figure.photo-grid,
+html body .preview-body figure.photo-grid {
+  position: relative; display: grid; gap: 6px; margin: 1.4em 0; grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html body .rich-editor figure.photo-grid.cols-1,
+html body .preview-body figure.photo-grid.cols-1 { grid-template-columns: 1fr; }
+html body .rich-editor figure.photo-grid.cols-3,
+html body .preview-body figure.photo-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html body .rich-editor figure.photo-grid img,
+html body .preview-body figure.photo-grid img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 10px; margin: 0; display: block; }
+html body .rich-editor figure.photo-grid figcaption,
+html body .preview-body figure.photo-grid figcaption { grid-column: 1 / -1; font-size: 0.9rem; color: #52606F; min-height: 1.4em; outline: none; }
+html body .rich-editor figure.photo-grid figcaption:empty::before { content: attr(data-placeholder); color: #94A3B8; }
+html body .rich-editor figure .wr-block-controls { position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; gap: 6px; }
+html body .rich-editor figure.photo-quote { position: relative; }
+html body .rich-editor .wr-upload-badge { position: absolute; left: 10px; bottom: 10px; background: rgba(15,23,42,0.75); color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; }
+@media (max-width: 560px) {
+  html body .rich-editor figure.photo-grid.cols-3,
+  html body .preview-body figure.photo-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
