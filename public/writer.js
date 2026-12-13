@@ -809,7 +809,7 @@ function execFormat(cmd) {
       const quoteText = selText || "Write survivor or eyewitness quotation here...";
       insertHTMLAtCursor(`
         <blockquote class="story-quote">
-          <p>"${esc(quoteText)}"</p>
+          <p>"${selText ? esc(quoteText) : `<span data-wr-fill>${esc(quoteText)}</span>`}"</p>
           <cite>— Speaker Name, Context / Camp Location</cite>
         </blockquote>
         <p><br></p>
@@ -822,7 +822,7 @@ function execFormat(cmd) {
       const quoteText = selText || "Key editorial quotation or impactful statement highlight...";
       insertHTMLAtCursor(`
         <blockquote class="pull-quote">
-          "${esc(quoteText)}"
+          "${selText ? esc(quoteText) : `<span data-wr-fill>${esc(quoteText)}</span>`}"
         </blockquote>
         <p><br></p>
       `, true);
@@ -835,7 +835,7 @@ function execFormat(cmd) {
       insertHTMLAtCursor(`
         <div class="testimony-card">
           <div class="testimony-badge">Eyewitness Dispatch</div>
-          <p class="testimony-text">"${esc(quoteText)}"</p>
+          <p class="testimony-text">"${selText ? esc(quoteText) : `<span data-wr-fill>${esc(quoteText)}</span>`}"</p>
           <div class="testimony-author">
             <strong>Witness / Staff Name</strong> — <span>Role or Camp Location</span>
           </div>
@@ -851,8 +851,34 @@ function execFormat(cmd) {
       document.execCommand("removeFormat");
       break;
   }
+  selectFillText();
   syncHidden();
   updateToolbarState();
+}
+
+// After adding a quote, select its sample words so typing replaces them
+function selectFillText() {
+  if (!richEditor) return;
+  const fills = richEditor.querySelectorAll("[data-wr-fill]");
+  if (!fills.length) return;
+  let target = null;
+  fills.forEach(span => {
+    const t = document.createTextNode(span.textContent || "");
+    span.replaceWith(t);
+    target = t;
+  });
+  if (!target) return;
+  try {
+    richEditor.focus({ preventScroll: true });
+    const r = document.createRange();
+    r.selectNodeContents(target);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    savedRange = r.cloneRange();
+    const block = target.parentElement && target.parentElement.closest("blockquote, .testimony-card");
+    if (block) block.scrollIntoView({ block: "center", behavior: "smooth" });
+  } catch {}
 }
 
 function insertInlinePhotoIntoBody(url, caption = "", credit = "", layout = "center") {

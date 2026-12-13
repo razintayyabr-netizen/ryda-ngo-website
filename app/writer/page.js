@@ -284,10 +284,10 @@ const rawHTML = `
                 <div class="gallery-manager-header">
                   <div>
                     <span class="gallery-count" id="gallery-count">0 photos added</span>
-                    <span class="field-hint" style="display:block;margin-top:2px;">First photo is Main Cover. Use <strong>"📷 Insert in Body"</strong> on any photo or click <strong>"✨ Place All in Middle of Article"</strong>.</span>
+                    <span class="field-hint" style="display:block;margin-top:2px;">The first photo is the cover. Tap <strong>📷 Insert in Body</strong> on a photo to put it in your story. With 2 or more photos, <strong>✨ Place All Photos Evenly</strong> spreads the rest through your story.</span>
                   </div>
                   <button type="button" class="btn btn-outline btn-sm" id="auto-place-photos-btn" title="Automatically insert all additional gallery photos evenly between paragraphs of your story" hidden>
-                    ✨ Place All Photos Evenly in Article
+                    ✨ Place All Photos Evenly
                   </button>
                 </div>
                 <div class="gallery-grid" id="gallery-grid">
