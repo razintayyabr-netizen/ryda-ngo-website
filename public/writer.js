@@ -691,7 +691,7 @@ function decorateInlineFigures() {
     if (imgEl && imgEl.hasAttribute("loading")) {
       imgEl.removeAttribute("loading");
     }
-    if (fig.querySelector(".inline-fig-controls")) return;
+    if (fig.querySelector(".inline-fig-controls:not(.wx-figmeta)")) return;
 
     const bar = document.createElement("div");
     bar.className = "inline-fig-controls";
@@ -3215,7 +3215,7 @@ function placePhotoAtCursor(url, caption = "", credit = "") {
     setTimeout(() => fig.classList.remove("wr-just-added"), 1600);
     try { fig.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
   }
-  showUploadStatus("✓ Photo added. Tap ✏️ on it to add a caption.", "success");
+  showUploadStatus("✓ Photo added. Write a caption and credit right under it.", "success");
   return fig;
 }
 
@@ -3253,7 +3253,7 @@ async function addPhotoFileAtCursor(file) {
     }
     syncHidden();
     saveDraft();
-    showUploadStatus("✓ Photo added. Tap ✏️ on it to add a caption.", "success");
+    showUploadStatus("✓ Photo added. Write a caption and credit right under it.", "success");
   } catch (err) {
     const target = richEditor.querySelector(`figure[data-uploading="${tempId}"]`);
     if (target) target.remove();
@@ -3354,7 +3354,7 @@ async function addGalleryFiles(files) {
 function decorateExtraBlocks() {
   if (!richEditor) return;
   richEditor.querySelectorAll("figure.photo-grid, figure.photo-quote").forEach(fig => {
-    if (fig.hasAttribute("data-uploading") || fig.querySelector(".inline-fig-controls")) return;
+    if (fig.hasAttribute("data-uploading") || fig.querySelector(".inline-fig-controls:not(.wx-figmeta)")) return;
     const bar = document.createElement("div");
     bar.className = "inline-fig-controls wr-block-controls";
     bar.setAttribute("contenteditable", "false");
@@ -3528,4 +3528,437 @@ if (document.readyState === "loading") {
 } else {
   initWriter();
 }
+
+// ─── Wix-style writing studio ─────────────────────────────
+// A clean page to write on: a slim top bar with Publish, a big title,
+// a "+" on every empty line, a format bubble and a phone format dock,
+// and all post settings tucked into one side panel.
+(function wixStudio() {
+  const panel = document.getElementById("panel-new-post");
+  if (!panel || !postForm || !richEditor) return;
+  document.documentElement.classList.add("wx-on");
+
+  const SVG = {
+    menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
+    eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+    pen: '<svg viewBox="0 0 24 24"><path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    image: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>',
+    bold: '<svg viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></svg>',
+    italic: '<svg viewBox="0 0 24 24"><path d="M14 5h5M5 19h5M15 5l-6 14"/></svg>',
+    heading: '<svg viewBox="0 0 24 24"><path d="M6 5v14M16 5v14M6 12h10"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><circle cx="5" cy="7" r="1.1"/><circle cx="5" cy="12" r="1.1"/><circle cx="5" cy="17" r="1.1"/><path d="M9 7h11M9 12h11M9 17h11"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></svg>',
+    done: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  };
+  const $ = id => document.getElementById(id);
+  const isPhone = () => document.documentElement.classList.contains("wr-phone") ||
+    (window.matchMedia && window.matchMedia("(max-width: 768px), (hover: none) and (pointer: coarse)").matches);
+
+  // 1. Top bar
+  const bar = document.createElement("div");
+  bar.className = "wx-bar";
+  bar.innerHTML = `
+    <button type="button" class="wx-ico wx-menu" aria-label="Open menu">${SVG.menu}</button>
+    <button type="button" class="wx-back" aria-label="Back to all posts">${SVG.back}<span>Posts</span></button>
+    <div class="wx-status" aria-live="polite"><span class="wx-dot" aria-hidden="true"></span><span class="wx-status-text">Draft</span></div>
+    <div class="wx-actions">
+      <button type="button" class="wx-ico wx-add-top" aria-label="Add a photo, quote or other block">${SVG.plus}</button>
+      <button type="button" class="wx-ico wx-settings" aria-label="Post settings: photos, section, topics">${SVG.gear}</button>
+      <button type="button" class="wx-ico wx-preview" aria-label="Preview">${SVG.eye}</button>
+      <button type="button" class="wx-publish"><span class="wx-publish-text">Publish</span></button>
+    </div>`;
+  panel.insertBefore(bar, panel.firstChild);
+
+  bar.querySelector(".wx-menu").addEventListener("click", () => { const b = $("mobile-sidebar-btn"); if (b) b.click(); });
+  bar.querySelector(".wx-back").addEventListener("click", () => { const b = $("top-back-posts-btn"); if (b) b.click(); });
+  const addTop = bar.querySelector(".wx-add-top");
+  addTop.addEventListener("pointerdown", e => { saveEditorSelection(); if (e.pointerType !== "touch") e.preventDefault(); });
+  addTop.addEventListener("click", e => { e.preventDefault(); if (isEditorPreview) return; openAddSheet(); });
+  const prevBtn = bar.querySelector(".wx-preview");
+  prevBtn.addEventListener("click", () => {
+    if (isEditorPreview) { if (previewClose) previewClose.click(); }
+    else if (previewBtn) previewBtn.click();
+    syncPreviewState();
+  });
+  function syncPreviewState() {
+    document.body.classList.toggle("wx-previewing", !!isEditorPreview);
+    prevBtn.innerHTML = isEditorPreview ? SVG.pen : SVG.eye;
+    prevBtn.setAttribute("aria-label", isEditorPreview ? "Back to writing" : "Preview");
+    prevBtn.classList.toggle("is-on", !!isEditorPreview);
+    hidePlus();
+  }
+  if (previewClose) previewClose.addEventListener("click", () => setTimeout(syncPreviewState, 0));
+  if (previewBtn) previewBtn.addEventListener("click", () => setTimeout(syncPreviewState, 0));
+
+  const pubBtn = bar.querySelector(".wx-publish");
+  const pubText = bar.querySelector(".wx-publish-text");
+  pubBtn.addEventListener("click", () => { if (publishBtn && !publishBtn.disabled) publishBtn.click(); });
+  function syncPublish() {
+    const busy = (publishSpinner && !publishSpinner.hidden) || (publishBtn && publishBtn.disabled);
+    const t = publishBtnText ? publishBtnText.textContent : "";
+    pubText.textContent = busy ? "Saving…" : (/update/i.test(t) ? "Update" : "Publish");
+    pubBtn.disabled = !!busy;
+  }
+  [publishBtnText, publishSpinner, publishBtn].forEach(el => {
+    if (el) new MutationObserver(syncPublish).observe(el, { childList: true, characterData: true, subtree: true, attributes: true });
+  });
+  syncPublish();
+
+  const statusText = bar.querySelector(".wx-status-text");
+  const saveEl = $("editor-save-status"), countEl = $("editor-word-count");
+  function syncStatus() {
+    const words = countEl ? (countEl.textContent.match(/^\s*([\d,]+)\s*word/i) || [])[1] : "";
+    let s = saveEl ? saveEl.textContent.replace(/draft\s*/i, "").trim() : "";
+    if (/auto-?saved|^saved/i.test(s) || !s) s = "Saved";
+    statusText.textContent = (words ? words + " words · " : "") + s;
+  }
+  [saveEl, countEl].forEach(el => { if (el) new MutationObserver(syncStatus).observe(el, { childList: true, characterData: true, subtree: true }); });
+  syncStatus();
+
+  // 2. The writing page
+  const titleIn = $("f-title"), sumIn = $("f-summary");
+  const titleGroup = titleIn && titleIn.closest(".field-group");
+  const sumGroup = sumIn && sumIn.closest(".field-group");
+  const storyGroup = richEditor.closest(".field-group");
+  if (titleGroup) titleGroup.classList.add("wx-title-group");
+  if (sumGroup) sumGroup.classList.add("wx-sum-group");
+  if (storyGroup) storyGroup.classList.add("wx-story-group");
+  postForm.classList.add("wx-canvas");
+  if (titleIn) titleIn.placeholder = "Add a title";
+  if (sumIn) sumIn.placeholder = "Add a short summary. It shows on the newsroom card.";
+  richEditor.setAttribute("data-placeholder", "Start writing your story… Tap + on an empty line to add a photo, gallery or quote.");
+  const grow = el => { if (!el) return; el.style.height = "auto"; el.style.height = Math.max(el.scrollHeight, 30) + "px"; };
+  if (sumIn) {
+    sumIn.rows = 1;
+    sumIn.addEventListener("input", () => grow(sumIn));
+    setTimeout(() => grow(sumIn), 300);
+  }
+
+  // Cover photo strip above the title
+  const cover = document.createElement("div");
+  cover.className = "wx-cover";
+  cover.innerHTML = `
+    <button type="button" class="wx-cover-empty">${SVG.image}<span>Add a cover photo</span></button>
+    <div class="wx-cover-full" hidden><img alt="Cover photo"><button type="button" class="wx-cover-change">Change photos</button></div>
+    <div class="wx-cover-status" hidden></div>`;
+  const firstGroup = titleGroup || postForm.firstElementChild;
+  postForm.insertBefore(cover, firstGroup);
+  const fileIn = $("f-image-file"), coverVal = $("f-image");
+  cover.querySelector(".wx-cover-empty").addEventListener("click", () => { if (fileIn) fileIn.click(); });
+  cover.querySelector(".wx-cover-change").addEventListener("click", () => openDrawer("photos"));
+  let lastCover = null, lastStatus = null;
+  function syncCover() {
+    const url = coverVal ? (coverVal.value || "").trim() : "";
+    if (url !== lastCover) {
+      lastCover = url;
+      cover.querySelector(".wx-cover-empty").hidden = !!url;
+      const full = cover.querySelector(".wx-cover-full");
+      full.hidden = !url;
+      if (url) full.querySelector("img").src = url;
+    }
+    const st = $("upload-status");
+    const msg = st && !st.hidden ? st.textContent.trim() : "";
+    if (msg !== lastStatus) {
+      lastStatus = msg;
+      const box = cover.querySelector(".wx-cover-status");
+      box.hidden = !msg; box.textContent = msg;
+    }
+  }
+  setInterval(syncCover, 900);
+  syncCover();
+
+  // 3. Settings panel: photos, section, writer, topics and Google settings
+  const back = document.createElement("div");
+  back.className = "wx-drawer-back"; back.hidden = true;
+  const drawer = document.createElement("aside");
+  drawer.className = "wx-drawer";
+  drawer.setAttribute("aria-label", "Post settings");
+  drawer.innerHTML = `
+    <div class="wx-drawer-head"><h3>Post settings</h3><button type="button" class="wx-ico wx-drawer-close" aria-label="Close">${SVG.close}</button></div>
+    <div class="wx-drawer-body"></div>
+    <div class="wx-drawer-foot"><button type="button" class="wx-done">${SVG.done}<span>Done</span></button></div>`;
+  postForm.appendChild(back);
+  postForm.appendChild(drawer);
+  const body = drawer.querySelector(".wx-drawer-body");
+  const section = (key, title, nodes) => {
+    const s = document.createElement("section");
+    s.className = "wx-sec"; s.dataset.sec = key;
+    s.innerHTML = `<h4>${title}</h4>`;
+    nodes.filter(Boolean).forEach(n => s.appendChild(n));
+    body.appendChild(s);
+  };
+  const photosGroup = $("upload-dropzone") && $("upload-dropzone").closest(".field-group");
+  const catEl = $("f-category");
+  const catRow = catEl && (catEl.closest(".field-row") || catEl.closest(".field-group"));
+  const tagsGroup = $("f-tags") && $("f-tags").closest("div");
+  const adv = postForm.querySelector("details.wr-advanced");
+  section("photos", "Cover and photos", [photosGroup]);
+  section("details", "Section and writer", [catRow]);
+  section("topics", "Topics", [tagsGroup]);
+  section("google", "Google", [adv]);
+  const tools = document.createElement("div");
+  tools.className = "wx-sec-tools";
+  const sync = $("sync-cloud-now-btn"), clear = $("draft-clear");
+  if (sync) { sync.textContent = "Save draft to cloud"; tools.appendChild(sync); }
+  if (clear) { clear.textContent = "Clear and start over"; tools.appendChild(clear); }
+  section("more", "Draft", [tools]);
+
+  function openDrawer(key) {
+    back.hidden = false; drawer.classList.add("is-open");
+    document.body.classList.add("wx-drawer-open");
+    if (key) { const s = body.querySelector(`[data-sec="${key}"]`); if (s) s.scrollIntoView({ block: "start" }); }
+  }
+  function closeDrawer() {
+    drawer.classList.remove("is-open"); back.hidden = true;
+    document.body.classList.remove("wx-drawer-open");
+  }
+  bar.querySelector(".wx-settings").addEventListener("click", () => drawer.classList.contains("is-open") ? closeDrawer() : openDrawer());
+  back.addEventListener("click", closeDrawer);
+  drawer.querySelector(".wx-drawer-close").addEventListener("click", closeDrawer);
+  drawer.querySelector(".wx-done").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && drawer.classList.contains("is-open")) closeDrawer(); });
+  // If publishing finds a missing field inside the panel, show it
+  postForm.addEventListener("invalid", e => { if (drawer.contains(e.target)) openDrawer(); }, true);
+
+  // 4. The "+" on empty lines, like Wix
+  const plus = document.createElement("button");
+  plus.type = "button";
+  plus.className = "wx-plus";
+  plus.setAttribute("aria-label", "Add a photo, gallery, quote or other block here");
+  plus.innerHTML = SVG.plus;
+  plus.hidden = true;
+  if (storyGroup) storyGroup.appendChild(plus);
+  plus.addEventListener("pointerdown", e => { saveEditorSelection(); if (e.pointerType !== "touch") e.preventDefault(); });
+  plus.addEventListener("click", e => { e.preventDefault(); openAddSheet(); });
+
+  function caretBlock() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    let n = sel.getRangeAt(0).startContainer;
+    if (!richEditor.contains(n)) return null;
+    if (n === richEditor) return richEditor.childNodes[sel.getRangeAt(0).startOffset] || richEditor;
+    while (n && n.parentNode !== richEditor) n = n.parentNode;
+    return n;
+  }
+  const isEmptyBlock = b => b && (b === richEditor
+    ? !richEditor.textContent.trim() && !richEditor.querySelector("img,figure,hr")
+    : b.nodeType === 1 && /^(P|DIV|H2|H3)$/.test(b.tagName) && !b.textContent.trim() && !b.querySelector("img,figure,hr"));
+  function hidePlus() { plus.hidden = true; }
+  function placePlus() {
+    if (isEditorPreview || !storyGroup) return hidePlus();
+    const b = caretBlock();
+    if (!isEmptyBlock(b)) return hidePlus();
+    const gr = storyGroup.getBoundingClientRect();
+    const br = (b === richEditor ? richEditor : b).getBoundingClientRect();
+    const lineH = b === richEditor ? 32 : Math.max(br.height, 28);
+    const top = (b === richEditor ? br.top + parseFloat(getComputedStyle(richEditor).paddingTop || 0) : br.top) - gr.top + lineH / 2;
+    plus.style.top = Math.round(top) + "px";
+    plus.hidden = false;
+  }
+  ["keyup", "click", "input", "focus"].forEach(ev => richEditor.addEventListener(ev, () => setTimeout(placePlus, 0)));
+  document.addEventListener("selectionchange", () => {
+    if (document.activeElement === richEditor) placePlus();
+  });
+  richEditor.addEventListener("blur", () => setTimeout(() => {
+    if (document.activeElement !== plus && !document.body.classList.contains("wr-sheet-open")) hidePlus();
+  }, 200));
+  window.addEventListener("resize", () => { if (!plus.hidden) placePlus(); });
+
+  // Type "/" on an empty line to open the same menu
+  richEditor.addEventListener("input", () => {
+    const b = caretBlock();
+    if (!b || b === richEditor || b.nodeType !== 1) return;
+    if (b.textContent === "/" && !b.querySelector("img,figure")) {
+      b.innerHTML = "<br>";
+      try {
+        const r = document.createRange(); r.setStart(b, 0); r.collapse(true);
+        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      } catch {}
+      saveEditorSelection();
+      openAddSheet();
+    }
+  });
+
+  // 5. Formatting: a bubble over selected text (computer) and a dock above the keyboard (phone)
+  const FMT = [
+    { cmd: "bold", icon: "bold", label: "Bold" },
+    { cmd: "italic", icon: "italic", label: "Italic" },
+    { cmd: "h2", icon: "heading", label: "Heading" },
+    { cmd: "ul", icon: "list", label: "List" },
+    { cmd: "link", icon: "link", label: "Link" }
+  ];
+  const fmtButtons = list => list.map(f => `<button type="button" class="wx-fmt" data-cmd="${f.cmd}" aria-label="${f.label}" title="${f.label}">${SVG[f.icon]}</button>`).join("");
+  let fmtRange = null;
+  function wireFmt(root) {
+    root.querySelectorAll("[data-cmd]").forEach(b => {
+      b.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount && richEditor.contains(sel.anchorNode)) fmtRange = sel.getRangeAt(0).cloneRange();
+      });
+      b.addEventListener("click", e => {
+        e.preventDefault();
+        const cmd = b.dataset.cmd;
+        if (cmd === "add") { if (fmtRange) savedRange = fmtRange.cloneRange(); openAddSheet(); return; }
+        if (fmtRange) { wrRestoreRange = fmtRange.cloneRange(); savedRange = fmtRange.cloneRange(); }
+        execFormat(cmd);
+        syncHidden(); saveDraft();
+        setTimeout(placeBubble, 0);
+      });
+    });
+  }
+
+  const bubble = document.createElement("div");
+  bubble.className = "wx-bubble"; bubble.hidden = true;
+  bubble.setAttribute("role", "toolbar"); bubble.setAttribute("aria-label", "Text style");
+  bubble.innerHTML = fmtButtons(FMT);
+  document.body.appendChild(bubble);
+  wireFmt(bubble);
+  function placeBubble() {
+    if (isPhone() || isEditorPreview) { bubble.hidden = true; return; }
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed || !richEditor.contains(sel.anchorNode) || !sel.toString().trim()) { bubble.hidden = true; return; }
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    if (!r.width && !r.height) { bubble.hidden = true; return; }
+    bubble.hidden = false;
+    const w = bubble.offsetWidth, h = bubble.offsetHeight;
+    let top = r.top - h - 10; if (top < 70) top = r.bottom + 10;
+    let left = r.left + r.width / 2 - w / 2;
+    left = Math.max(10, Math.min(left, window.innerWidth - w - 10));
+    bubble.style.top = Math.round(top) + "px"; bubble.style.left = Math.round(left) + "px";
+  }
+  document.addEventListener("selectionchange", () => setTimeout(placeBubble, 0));
+  window.addEventListener("scroll", () => { if (!bubble.hidden) placeBubble(); }, { passive: true });
+
+  const dock = document.createElement("div");
+  dock.className = "wx-dock"; dock.hidden = true;
+  dock.setAttribute("role", "toolbar"); dock.setAttribute("aria-label", "Story tools");
+  dock.innerHTML = `<button type="button" class="wx-fmt wx-fmt-add" data-cmd="add" aria-label="Add a block">${SVG.plus}<span>Add</span></button>` +
+    fmtButtons(FMT) + `<button type="button" class="wx-fmt" data-cmd="undo" aria-label="Undo" title="Undo">${SVG.undo}</button>`;
+  document.body.appendChild(dock);
+  wireFmt(dock);
+  const vv = window.visualViewport;
+  function placeDock() {
+    const show = isPhone() && document.activeElement === richEditor && !isEditorPreview && !document.body.classList.contains("wr-sheet-open");
+    dock.hidden = !show;
+    if (!show) return;
+    const lift = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    dock.style.transform = `translateY(${-lift}px)`;
+  }
+  richEditor.addEventListener("focus", () => setTimeout(placeDock, 50));
+  richEditor.addEventListener("blur", () => setTimeout(placeDock, 150));
+  if (vv) { vv.addEventListener("resize", placeDock); vv.addEventListener("scroll", placeDock); }
+  document.addEventListener("selectionchange", () => { if (!dock.hidden || document.activeElement === richEditor) placeDock(); });
+})();
+
+// Every photo in the story gets its own caption and credit boxes, right under it
+(function wixPhotoDetails() {
+  if (!richEditor || !postForm) return;
+
+  // Byline: who wrote it, right under the title
+  const authorIn = document.getElementById("f-author");
+  const sumGroup = document.getElementById("f-summary") && document.getElementById("f-summary").closest(".field-group");
+  if (authorIn && sumGroup) {
+    const g = authorIn.closest(".field-group");
+    if (g) {
+      g.classList.add("wx-byline");
+      const lab = g.querySelector("label");
+      if (lab) lab.textContent = "By";
+      authorIn.placeholder = "Writer's name, e.g. Ro Asma";
+      sumGroup.parentNode.insertBefore(g, sumGroup.nextSibling);
+    }
+  }
+
+  const readCaption = fig => {
+    const cap = fig.querySelector(":scope > figcaption");
+    if (!cap) return { caption: "", credit: "" };
+    const cr = cap.querySelector(".photo-credit");
+    const credit = cr ? cr.textContent.trim() : "";
+    const clone = cap.cloneNode(true);
+    clone.querySelectorAll(".photo-credit").forEach(el => el.remove());
+    return { caption: clone.textContent.trim(), credit };
+  };
+  const writeCaption = (fig, caption, credit) => {
+    let cap = fig.querySelector(":scope > figcaption");
+    caption = caption.trim(); credit = credit.trim();
+    if (!caption && !credit) { if (cap) cap.remove(); }
+    else {
+      if (!cap) {
+        cap = document.createElement("figcaption");
+        const meta = fig.querySelector(":scope > .wx-figmeta");
+        fig.insertBefore(cap, meta || null);
+      }
+      cap.removeAttribute("contenteditable");
+      cap.textContent = caption;
+      if (credit) {
+        if (caption) cap.appendChild(document.createTextNode(" "));
+        const s = document.createElement("span");
+        s.className = "photo-credit"; s.textContent = credit;
+        cap.appendChild(s);
+      }
+    }
+    const img = fig.querySelector("img");
+    if (img && fig.classList.contains("article-inline-image")) img.setAttribute("alt", caption || "Article photo");
+  };
+
+  let saveTimer = null;
+  const queueSave = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { syncHidden(); saveDraft(); }, 350); };
+
+  function addMeta(fig) {
+    if (fig.querySelector(":scope > .wx-figmeta") || fig.hasAttribute("data-uploading")) return;
+    const { caption, credit } = readCaption(fig);
+    const isGrid = fig.classList.contains("photo-grid");
+    const meta = document.createElement("div");
+    // Shares the controls class so it is never saved into the article
+    meta.className = "inline-fig-controls wx-figmeta";
+    meta.setAttribute("contenteditable", "false");
+    meta.innerHTML = `
+      <label class="wx-fm-row wx-fm-cap"><span class="wx-fm-k">Caption</span>
+        <textarea rows="1" placeholder="${isGrid ? "What do these photos show?" : "What is happening in this photo? Who, where, when"}"></textarea></label>
+      <label class="wx-fm-row wx-fm-cred"><span class="wx-fm-k">Credit</span>
+        <input type="text" placeholder="Who took it, e.g. Photo: Ro Harez Khan / RYDA"></label>`;
+    const ta = meta.querySelector("textarea"), cr = meta.querySelector("input");
+    ta.value = caption; cr.value = credit;
+    const grow = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+    const onEdit = () => { writeCaption(fig, ta.value.replace(/\s*\n\s*/g, " "), cr.value); grow(); queueSave(); };
+    [ta, cr].forEach(el => {
+      el.addEventListener("input", e => { e.stopPropagation(); onEdit(); });
+      el.addEventListener("keydown", e => {
+        e.stopPropagation();
+        if (e.key === "Enter") {
+          e.preventDefault(); // never publish by pressing Enter here
+          if (el === ta) cr.focus();
+          else {
+            // Enter on the credit line: carry on writing below the photo
+            let next = fig.nextElementSibling;
+            if (!next || next.tagName !== "P") { next = createEmptyParagraph(); fig.parentNode.insertBefore(next, fig.nextSibling); }
+            placeCaretAtStart(next);
+          }
+        }
+      });
+      ["keyup", "keypress", "paste", "cut", "beforeinput"].forEach(t => el.addEventListener(t, e => e.stopPropagation()));
+    });
+    fig.appendChild(meta);
+    setTimeout(grow, 0);
+  }
+
+  let busy = false;
+  function decorateAll() {
+    if (busy) return;
+    busy = true;
+    try {
+      richEditor.querySelectorAll("figure.article-inline-image, figure.photo-grid").forEach(addMeta);
+    } finally { busy = false; }
+  }
+  let t = null;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(decorateAll, 60); })
+    .observe(richEditor, { childList: true, subtree: true });
+  decorateAll();
+})();
+
 })();
