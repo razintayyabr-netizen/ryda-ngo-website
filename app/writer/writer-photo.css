@@ -122,7 +122,9 @@ html.wr-zoomed .wr-sheet { max-height: calc(var(--wr-vh, 100vh) * 0.9); overflow
 /* Typing on a phone: Publish bar stops floating, Photo button hides */
 @media (max-width: 768px) {
   body.wr-typing .form-actions { position: static !important; box-shadow: none !important; }
-  body.wr-typing .wr-photo-fab { display: none !important; }
+  body.wr-typing .wr-photo-fab,
+  body.wr-editor-away .wr-photo-fab { display: none !important; }
 }
 html.wr-phone body.wr-typing .form-actions { position: static !important; box-shadow: none !important; }
-html.wr-phone body.wr-typing .wr-photo-fab { display: none !important; }
+html.wr-phone body.wr-typing .wr-photo-fab,
+html.wr-phone body.wr-editor-away .wr-photo-fab { display: none !important; }
