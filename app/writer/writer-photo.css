@@ -105,3 +105,16 @@ body.wr-sheet-open { overflow: hidden; }
   body .editor-toolbar .tool-sep,
   body .editor-toolbar .toolbar-sep { display: none; }
 }
+
+/* Phone opened in desktop mode: the page is scaled to phone size,
+   so sizes based on the screen height are set from --wr-vh instead */
+html.wr-zoomed body,
+html.wr-zoomed .login-screen,
+html.wr-zoomed .dashboard,
+html.wr-zoomed .main-panel { min-height: var(--wr-vh, 100vh) !important; }
+html.wr-zoomed .sidebar {
+  position: fixed !important; top: 0 !important; bottom: 0;
+  height: 100% !important; width: 300px !important; max-width: 86%;
+}
+html.wr-zoomed .ipm-dialog { max-height: calc(var(--wr-vh, 100vh) * 0.92) !important; }
+html.wr-zoomed .wr-sheet { max-height: calc(var(--wr-vh, 100vh) * 0.9); overflow-y: auto; }

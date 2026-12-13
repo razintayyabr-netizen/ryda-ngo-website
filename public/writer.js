@@ -6,6 +6,48 @@
 (function() {
 "use strict";
 
+// ─── Phones showing the "desktop" version ─────────────────
+// Some phone browsers and in-app browsers open pages in desktop mode
+// (about 980px wide). Then none of the phone layout applies, the menu
+// covers the story box and everything looks tiny. Detect that case,
+// switch on the phone layout and scale the page back to phone size.
+(function fitPhoneInDesktopMode() {
+  try {
+    const root = document.documentElement;
+    const sw = Math.round(window.screen && window.screen.width || 0);
+    const coarse = window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    if (!coarse || !sw || sw > 900) return;
+    root.classList.add("wr-phone");
+    const vw = window.innerWidth || root.clientWidth || 0;
+    if (vw < sw * 1.3) return; // normal phone view, nothing to do
+
+    const forceMedia = (rules) => {
+      for (const rule of Array.from(rules || [])) {
+        if (rule.cssRules && !(rule.media)) { forceMedia(rule.cssRules); continue; }
+        if (!rule.media) continue;
+        const text = rule.media.mediaText || "";
+        const max = text.match(/max-width:\s*(\d+(?:\.\d+)?)px/);
+        const min = text.match(/min-width:\s*(\d+(?:\.\d+)?)px/);
+        if (/print/.test(text) && !/screen|all/.test(text)) continue;
+        if (max && !min && sw <= parseFloat(max[1]) && !/(^|,)\s*all\s*$/.test(text)) {
+          try { rule.media.appendMedium("all"); } catch {}
+        } else if (min && !max && sw < parseFloat(min[1])) {
+          try { rule.media.mediaText = "not all"; } catch {}
+        }
+        if (rule.cssRules) forceMedia(rule.cssRules);
+      }
+    };
+    for (const sheet of Array.from(document.styleSheets)) {
+      try { forceMedia(sheet.cssRules); } catch { /* other-origin sheet */ }
+    }
+
+    const z = vw / sw;
+    root.style.zoom = String(z);
+    root.classList.add("wr-zoomed");
+    root.style.setProperty("--wr-vh", Math.round((window.innerHeight || 700) / z) + "px");
+  } catch { /* never block the Writer */ }
+})();
+
 const TOKEN_KEY = "ryda_writer_token";
 const DRAFT_KEY = "ryda_writer_draft";
 const EDIT_DRAFT_KEY = "ryda_writer_edit_draft"; // unsaved changes to an existing post, kept apart from the new-post draft
