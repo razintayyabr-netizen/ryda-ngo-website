@@ -1,0 +1,248 @@
+/* ═══════════════════════════════════════════════════════════
+   RYDA article page — editorial reading experience
+   (matches the newsroom: paper background, serif headlines)
+   ═══════════════════════════════════════════════════════════ */
+html body .article-page {
+  --ar-ink: #0F1712;
+  --ar-ink-2: #3B4540;
+  --ar-ink-3: #67716B;
+  --ar-paper: #FBFAF7;
+  --ar-line: #E6E2D8;
+  --ar-green: #17552A;
+  --ar-serif: 'Newsreader', 'Source Serif Pro', Georgia, 'Times New Roman', serif;
+  background: var(--ar-paper);
+}
+
+/* Progress bar under the sticky header */
+html body .article-page .reading-progress-track { top: 72px; height: 3px; background: transparent; z-index: 90; }
+html body .article-page .reading-progress-fill { background: var(--ar-green); }
+
+/* ─── Header ───────────────────────────────────────────── */
+html body .article-page .article-hero {
+  background: var(--ar-paper);
+  color: var(--ar-ink);
+  padding: 28px 0 8px;
+  text-align: left;
+}
+html body .article-page .article-hero::after { display: none; }
+html body .article-page .article-hero .article-container { max-width: 1180px; }
+html body .article-page .article-top-nav { margin-bottom: 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+html body .article-page .article-breadcrumb a { color: var(--ar-ink-3); }
+html body .article-page .article-breadcrumb a:hover { color: var(--ar-ink); }
+html body .article-page .article-breadcrumb span { color: #B9B4A7; }
+html body .article-page .article-back-nav-btn,
+html body .article-page .article-edit-nav-btn,
+html body .article-page .article-delete-nav-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid #D6D1C4; background: #fff; color: var(--ar-ink) !important;
+  font: 600 0.86rem/1 'Inter', system-ui, sans-serif; box-shadow: none;
+}
+html body .article-page .article-back-nav-btn:hover,
+html body .article-page .article-edit-nav-btn:hover { border-color: var(--ar-ink); background: #fff; }
+html body .article-page .article-delete-nav-btn { color: #B42318 !important; border-color: #F1C9C4; }
+
+html body .article-page .article-kicker { margin-bottom: 14px; gap: 14px; }
+html body .article-page .article-category-badge {
+  padding: 0; border: 0; background: none; border-radius: 0;
+  color: var(--ar-green); font: 700 0.76rem/1 'Inter', system-ui, sans-serif; letter-spacing: 0.12em;
+}
+html body .article-page .article-trending-pill {
+  padding: 0; border: 0; background: none; color: #A15C07;
+  font: 600 0.76rem/1 'Inter', system-ui, sans-serif; letter-spacing: 0.04em; text-transform: none;
+}
+html body .article-page .live-dot { background: #D97706; }
+
+html body .article-page .article-title {
+  font-family: var(--ar-serif);
+  font-weight: 700;
+  font-size: clamp(2.05rem, 4.8vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.018em;
+  color: var(--ar-ink);
+  max-width: 22ch;
+  margin: 0 0 16px;
+}
+html body .article-page .article-dek {
+  font-family: var(--ar-serif);
+  font-style: normal;
+  font-weight: 400;
+  font-size: clamp(1.15rem, 2vw, 1.4rem);
+  line-height: 1.5;
+  color: var(--ar-ink-2);
+  max-width: 60ch;
+  margin: 0 0 24px;
+}
+html body .article-page .article-byline { border-top: 1px solid var(--ar-line); padding-top: 18px; gap: 12px; max-width: 760px; }
+html body .article-page .byline-avatar {
+  width: 42px; height: 42px; background: var(--ar-green); box-shadow: none;
+  font: 700 0.88rem/1 'Inter', system-ui, sans-serif;
+}
+html body .article-page .byline-name { color: var(--ar-ink); font-size: 0.95rem; }
+html body .article-page .byline-meta { color: var(--ar-ink-3); font-size: 0.85rem; }
+html body .article-page .byline-dot { color: #C9C3B4; }
+html body .article-page .byline-views { color: var(--ar-ink-3); font-weight: 500; }
+
+/* ─── Lead photo ───────────────────────────────────────── */
+html body .article-page .article-content-section { padding-top: 20px; }
+html body .article-page .article-featured-image-wrap { margin: 0 0 36px; }
+html body .article-page .article-featured-image {
+  border-radius: 6px; box-shadow: none; background: #1B1F1C; min-height: 220px;
+}
+html body .article-page .article-featured-image img { max-height: min(74vh, 720px); }
+html body .article-page .article-featured-image:hover img { transform: none; }
+html body .article-page .photo-caption-text {
+  font-size: 0.86rem; margin-top: 10px; padding: 0 0 12px; border-bottom: 1px solid var(--ar-line);
+}
+html body .article-page .photo-caption-main { color: var(--ar-ink-2); font-weight: 400; }
+html body .article-page .photo-caption-sub {
+  color: var(--ar-ink-3); font-size: 0.78rem; font-weight: 500; text-transform: none; letter-spacing: 0;
+}
+html body .article-page .photo-badge-overlay {
+  background: rgba(15, 23, 18, 0.82); font-size: 0.8rem; font-weight: 600; box-shadow: none; padding: 7px 14px;
+}
+
+/* ─── Story text ───────────────────────────────────────── */
+html body .article-page .article-body {
+  font-family: var(--ar-serif);
+  font-size: 1.2rem;
+  line-height: 1.72;
+  color: #1A201C;
+  letter-spacing: 0;
+  max-width: 700px;
+}
+html body .article-page .article-body p,
+html body .article-page .article-body div,
+html body .article-page .article-body li { color: #1A201C; }
+html body .article-page .article-body p { margin: 0 0 1.15em; }
+html body .article-page .article-body strong,
+html body .article-page .article-body b { color: var(--ar-ink); font-weight: 650; }
+html body .article-page .article-body a { color: var(--ar-green); text-decoration-color: rgba(23, 85, 42, 0.35); }
+
+html body .article-page .article-body h1,
+html body .article-page .article-body h2,
+html body .article-page .article-body .para-heading {
+  font-family: var(--ar-serif);
+  font-weight: 700;
+  font-size: clamp(1.4rem, 2.6vw, 1.7rem);
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  color: var(--ar-ink);
+  border: 0;
+  padding: 0;
+  margin: 1.9em 0 0.55em;
+}
+html body .article-page .article-body h3 {
+  font-family: var(--ar-serif); font-weight: 700; font-size: 1.3rem; color: var(--ar-ink); margin: 1.6em 0 0.5em;
+}
+html body .article-page .article-body .para-heading b,
+html body .article-page .article-body .para-heading strong { font-weight: inherit; }
+html body .article-page .article-body ul li::marker { color: var(--ar-green); }
+
+/* Quotes typed with quotation marks */
+html body .article-page .article-body .inline-quote {
+  font-family: var(--ar-serif);
+  font-style: italic;
+  font-size: 1.3rem;
+  line-height: 1.5;
+  color: var(--ar-ink);
+  border-left: 3px solid var(--ar-green);
+  background: none;
+  padding: 0.1em 0 0.1em 1em;
+  margin: 1.6em 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html body .article-page .article-body .inline-quote::before { display: none; }
+html body .article-page .article-body blockquote {
+  font-family: var(--ar-serif);
+  background: none;
+  border-left: 3px solid var(--ar-green);
+  border-radius: 0;
+  padding: 0.2em 0 0.2em 1.1em;
+  box-shadow: none;
+}
+html body .article-page .article-body blockquote::before { display: none; }
+
+/* Photos inside the story */
+html body .article-page .article-body figure { margin: 2em 0; }
+html body .article-page .article-body figure img { border-radius: 4px; box-shadow: none; }
+html body .article-page .article-body figcaption {
+  font-family: 'Inter', system-ui, sans-serif; font-size: 0.86rem; line-height: 1.5; color: var(--ar-ink-3); margin-top: 8px; font-style: normal;
+}
+
+/* ─── Topics, photos, share ────────────────────────────── */
+html body .article-page .article-tags-footer { max-width: 700px; margin-top: 36px; padding-top: 22px; border-top: 1px solid var(--ar-line); gap: 8px; }
+html body .article-page .article-tags-label {
+  font: 700 0.74rem/1 'Inter', system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ar-ink); margin-right: 6px;
+}
+html body .article-page .article-tag-chip {
+  background: #fff; border: 1px solid #D6D1C4; color: var(--ar-ink-2); border-radius: 999px;
+  padding: 6px 12px; font-size: 0.84rem; font-weight: 500; box-shadow: none;
+}
+html body .article-page .article-tag-chip:hover { border-color: var(--ar-ink); color: var(--ar-ink); background: #fff; transform: none; }
+
+html body .article-page .article-gallery-section { border-top: 1px solid var(--ar-line); margin: 40px 0; padding-top: 24px; }
+html body .article-page .gallery-title {
+  font-family: var(--ar-serif); font-size: 1.5rem; font-weight: 700; color: var(--ar-ink);
+  display: flex; align-items: baseline; gap: 10px;
+}
+html body .article-page .gallery-title span { font: 500 0.9rem 'Inter', system-ui, sans-serif; color: var(--ar-ink-3); }
+html body .article-page .article-gallery-grid { gap: 14px; }
+html body .article-page .gallery-card { border-radius: 4px; border: 0; background: #1B1F1C; }
+html body .article-page .gallery-card:hover { transform: none; box-shadow: none; }
+html body .article-page .gallery-card-zoom {
+  background: rgba(15, 23, 18, 0.78); color: #fff; font-size: 0.75rem; font-weight: 600; border-radius: 999px;
+}
+html body .article-page .gallery-card-caption .caption-title { font-weight: 400; color: var(--ar-ink-2); }
+html body .article-page .gallery-card-caption .caption-credit { color: var(--ar-ink-3); }
+
+html body .article-page .share-section {
+  max-width: 700px; background: none; border: 0; border-top: 1px solid var(--ar-line); border-radius: 0;
+  box-shadow: none; padding: 22px 0 0; margin-top: 36px;
+}
+html body .article-page .share-title { color: var(--ar-ink); font-size: 0.74rem; letter-spacing: 0.12em; margin-bottom: 14px; }
+html body .article-page .share-grid { gap: 8px; }
+html body .article-page .share-btn {
+  background: #fff !important; color: var(--ar-ink) !important; border: 1px solid #D6D1C4 !important;
+  box-shadow: none; padding: 9px 14px; font-size: 0.86rem; font-weight: 600;
+}
+html body .article-page .share-btn:hover { transform: none; box-shadow: none; border-color: var(--ar-ink) !important; }
+html body .article-page .share-native { background: var(--ar-green) !important; color: #fff !important; border-color: var(--ar-green) !important; }
+html body .article-page .share-copy.is-copied { background: var(--ar-ink) !important; color: #fff !important; }
+
+/* ─── Sidebar: latest ──────────────────────────────────── */
+html body .article-page .sidebar-box {
+  background: none; border: 0; border-top: 3px solid var(--ar-ink); border-radius: 0; box-shadow: none; padding: 12px 0 0;
+}
+html body .article-page .sidebar-box-head { color: var(--ar-ink); }
+html body .article-page .sidebar-dot { background: #B42318; }
+html body .article-page .sidebar-post-item { border-radius: 0; padding: 14px 0; border-bottom: 1px solid var(--ar-line); }
+html body .article-page .sidebar-post-item:hover { background: none; }
+html body .article-page .sidebar-post-thumb { border-radius: 4px; }
+html body .article-page .sidebar-post-cat { color: var(--ar-green); }
+html body .article-page .sidebar-post-info h4,
+html body .article-page .sidebar-post-title { font-family: var(--ar-serif); color: var(--ar-ink); }
+html body .article-page .sidebar-all-link { color: var(--ar-green); }
+
+/* ─── More from RYDA ───────────────────────────────────── */
+html body .article-page .related-section { background: #F3F1EA; border-top: 1px solid var(--ar-line); }
+html body .article-page .related-section .section-tag {
+  background: none; border: 0; padding: 0; color: var(--ar-ink); font: 700 0.78rem/1 'Inter', system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase;
+}
+html body .article-page .related-section .nr-card { border-radius: 8px; box-shadow: none; border: 1px solid var(--ar-line); background: #fff; }
+html body .article-page .related-section .nr-card h3 { font-family: var(--ar-serif); color: var(--ar-ink); }
+html body .article-page .related-section .news-badge { background: none; padding: 0; color: var(--ar-green); }
+
+/* ─── Phones ───────────────────────────────────────────── */
+@media (max-width: 720px) {
+  html body .article-page .article-hero { padding: 18px 0 4px; }
+  html body .article-page .article-top-nav { margin-bottom: 20px; }
+  html body .article-page .article-title { font-size: 2rem; max-width: none; }
+  html body .article-page .article-dek { font-size: 1.12rem; }
+  html body .article-page .article-content-section { padding-top: 12px; }
+  html body .article-page .article-featured-image-wrap { margin-left: -1.15rem; margin-right: -1.15rem; }
+  html body .article-page .article-featured-image { border-radius: 0; }
+  html body .article-page .photo-caption-text { padding-left: 1.15rem; padding-right: 1.15rem; }
+  html body .article-page .article-body { font-size: 1.14rem; line-height: 1.7; }
+  html body .article-page .article-body .inline-quote { font-size: 1.2rem; }
+}
