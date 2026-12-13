@@ -8,6 +8,7 @@
 
 const TOKEN_KEY = "ryda_writer_token";
 const DRAFT_KEY = "ryda_writer_draft";
+const EDIT_DRAFT_KEY = "ryda_writer_edit_draft"; // unsaved changes to an existing post, kept apart from the new-post draft
 const VALID_TOKEN = "RYDA5555";
 
 // ─── State ────────────────────────────────────────────────
@@ -26,6 +27,8 @@ let isEditorPreview = false;
 let uploadedImages = []; // [{ url: string, caption: string, credit: string, width?: number, height?: number, type?: string }]
 let editingPostId = null;
 let savedRange = null;
+let editBaseline = "";          // snapshot of a post when it was opened for editing
+let pendingDraftIsEdit = false; // the draft banner is offering unsaved post edits
 let editingFigureEl = null; // If editing an existing inline <figure> in the modal
 let pendingEditId = (() => {
   try {
@@ -332,6 +335,7 @@ if (writerToken) {
 // ─── Panel switching ──────────────────────────────────────
 function switchPanel(name) {
   currentPanel = name;
+  try { document.body.dataset.wrPanel = name; } catch {}
   panels.forEach(p => {
     p.classList.toggle("is-active", p.id === `panel-${name}`);
     p.hidden = p.id !== `panel-${name}`;
@@ -345,6 +349,7 @@ function switchPanel(name) {
 
 sbLinks.forEach(l => {
   l.addEventListener("click", () => {
+    if (l.dataset.panel === "new-post" && editingPostId) startNewPost();
     switchPanel(l.dataset.panel);
     if (sidebarEl) sidebarEl.classList.remove("is-open");
     if (sidebarBackdrop) sidebarBackdrop.hidden = true;
@@ -382,6 +387,7 @@ function getCleanEditorHTML() {
   if (!richEditor) return "";
   const clone = richEditor.cloneNode(true);
   clone.querySelectorAll(".inline-fig-controls").forEach(el => el.remove());
+  clone.querySelectorAll("figure[data-uploading]").forEach(el => el.remove());
   clone.querySelectorAll("figure[contenteditable]").forEach(el => el.removeAttribute("contenteditable"));
   return clone.innerHTML;
 }
@@ -436,7 +442,7 @@ toolBtns.forEach(btn => {
 
 if (quickAddPhotoBtn) {
   quickAddPhotoBtn.addEventListener("pointerdown", () => saveEditorSelection());
-  quickAddPhotoBtn.addEventListener("click", () => openInlinePhotoModal({ preferCursor: true }));
+  quickAddPhotoBtn.addEventListener("click", () => openPhotoSheet());
 }
 
 function normalizeLooseEditorNodes(preserveRange = null) {
@@ -797,7 +803,7 @@ function execFormat(cmd) {
       break;
     }
     case "insertInlinePhoto":
-      openInlinePhotoModal();
+      openPhotoSheet();
       break;
     case "clear":
       document.execCommand("removeFormat");
@@ -1725,7 +1731,7 @@ function hasDraftContent(d) {
 }
 
 async function syncDraftToCloud(immediate = false) {
-  if (!writerToken || !postForm) return;
+  if (!writerToken || !postForm || editingPostId) return;
   const draft = buildCurrentDraftObj();
   if (!hasDraftContent(draft)) return;
   try {
@@ -1755,14 +1761,22 @@ function saveDraft(syncNow = false) {
   if (!postForm) return;
   try {
     const draft = buildCurrentDraftObj();
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    if (editingPostId) {
+      // Edits to a published post never overwrite the new-post draft
+      if (editBaseline && draftSignature(draft) === editBaseline) localStorage.removeItem(EDIT_DRAFT_KEY);
+      else localStorage.setItem(EDIT_DRAFT_KEY, JSON.stringify(draft));
+    } else {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    }
     if (editorSaveStatus) {
       const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       editorSaveStatus.textContent = `✓ Saved ${now}`;
     }
     updateEditorWordCount();
     updateSeoPreviewAndScore();
-    if (syncNow) {
+    if (editingPostId) {
+      // cloud sync is only for new-post drafts
+    } else if (syncNow) {
       clearTimeout(cloudDraftTimer);
       syncDraftToCloud(false);
     } else if (hasDraftContent(draft)) {
@@ -1817,13 +1831,54 @@ function applyDraftObj(draft) {
   }
 }
 
+function draftSignature(d) {
+  if (!d) return "";
+  return JSON.stringify([d.title, d.slug, d.category, d.author, d.summary, d.seoTitle, d.seoDescription,
+    d.focusKeyword, d.tags, d.content_html, (d.images || []).map(i => [i.url, i.caption, i.credit])]);
+}
 function restoreDraft() {
+  if (!postForm) return;
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw || !postForm) return;
-    const draft = JSON.parse(raw);
-    applyDraftObj(draft);
+    if (raw) {
+      const draft = JSON.parse(raw);
+      if (draft && draft.editingPostId) {
+        // Older versions stored post edits here: move them aside so a new post starts clean
+        localStorage.setItem(EDIT_DRAFT_KEY, raw);
+        localStorage.removeItem(DRAFT_KEY);
+      } else {
+        applyDraftObj(draft);
+      }
+    }
   } catch {}
+  offerUnsavedEdit();
+}
+
+function offerUnsavedEdit() {
+  if (!cloudDraftBanner || !cloudDraftDesc || editingPostId) return;
+  try {
+    const editRaw = localStorage.getItem(EDIT_DRAFT_KEY);
+    if (!editRaw) return;
+    const ed = JSON.parse(editRaw);
+    if (!ed || !ed.editingPostId || !hasDraftContent(ed)) return;
+    pendingCloudDraft = ed;
+    pendingDraftIsEdit = true;
+    const badge = cloudDraftBanner.querySelector(".cloud-draft-badge");
+    if (badge) badge.textContent = "✏️ Unsaved changes";
+    cloudDraftDesc.textContent = `You have unsaved changes to "${ed.title || "a published post"}".`;
+    if (loadCloudDraftBtn) loadCloudDraftBtn.textContent = "Continue editing";
+    if (dismissCloudBtn) dismissCloudBtn.textContent = "Discard changes";
+    cloudDraftBanner.hidden = false;
+  } catch {}
+}
+
+function resetCloudBannerLabels() {
+  pendingDraftIsEdit = false;
+  if (!cloudDraftBanner) return;
+  const badge = cloudDraftBanner.querySelector(".cloud-draft-badge");
+  if (badge) badge.textContent = "☁️ Cloud Draft Available";
+  if (loadCloudDraftBtn) loadCloudDraftBtn.textContent = "Load Draft Here";
+  if (dismissCloudBtn) dismissCloudBtn.textContent = "Dismiss";
 }
 
 async function checkCloudDraft() {
@@ -1836,7 +1891,8 @@ async function checkCloudDraft() {
     if (!res.ok) return;
     const data = await res.json();
     const cloud = data?.draft;
-    if (!cloud || !hasDraftContent(cloud)) return;
+    if (!cloud || !hasDraftContent(cloud) || cloud.editingPostId) return;
+    if (pendingDraftIsEdit) return;
 
     const localRaw = localStorage.getItem(DRAFT_KEY);
     const localDraft = localRaw ? JSON.parse(localRaw) : null;
@@ -1857,6 +1913,7 @@ async function checkCloudDraft() {
     const localTs = Number(localDraft?.updatedAt || 0);
     const cloudTs = Number(cloud.updatedAt || 0);
     if (cloudTs > localTs + 3000 && cloud.content_html !== localDraft?.content_html) {
+      resetCloudBannerLabels();
       pendingCloudDraft = cloud;
       if (cloudDraftBanner && cloudDraftDesc) {
         const when = cloudTs ? new Date(cloudTs).toLocaleString() : "recently";
@@ -1870,6 +1927,16 @@ async function checkCloudDraft() {
 if (loadCloudDraftBtn) {
   loadCloudDraftBtn.addEventListener("click", () => {
     if (!pendingCloudDraft) return;
+    if (pendingDraftIsEdit) {
+      const ed = pendingCloudDraft;
+      applyDraftObj(ed);
+      editBaseline = "";
+      if (cloudDraftBanner) cloudDraftBanner.hidden = true;
+      resetCloudBannerLabels();
+      pendingCloudDraft = null;
+      showFeedback(`Continuing your changes to "${ed.title || "this post"}".`, "success");
+      return;
+    }
     applyDraftObj(pendingCloudDraft);
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(pendingCloudDraft)); } catch {}
     if (cloudDraftBanner) cloudDraftBanner.hidden = true;
@@ -1879,6 +1946,12 @@ if (loadCloudDraftBtn) {
 }
 if (dismissCloudBtn) {
   dismissCloudBtn.addEventListener("click", () => {
+    if (pendingDraftIsEdit) {
+      if (!confirm("Discard your unsaved changes to this post? The published post stays as it is.")) return;
+      try { localStorage.removeItem(EDIT_DRAFT_KEY); } catch {}
+      pendingCloudDraft = null;
+      resetCloudBannerLabels();
+    }
     if (cloudDraftBanner) cloudDraftBanner.hidden = true;
   });
 }
@@ -1894,7 +1967,7 @@ if (postForm) {
 }
 
 // ─── Clear form ───────────────────────────────────────────
-function clearForm() {
+function resetEditorUI() {
   if (!postForm) return;
   postForm.reset();
   uploadedImages = [];
@@ -1912,10 +1985,31 @@ function clearForm() {
   if (isEditorPreview) togglePreview();
   charCountEls.forEach(el => updateCharCount(el));
   updateSeoPreviewAndScore();
+  editBaseline = "";
+  resetCloudBannerLabels();
+}
+
+function clearForm() {
+  if (!postForm) return;
+  const wasEditing = !!editingPostId;
+  resetEditorUI();
+  if (wasEditing) {
+    // Leaving an edit: drop its unsaved changes, bring back the new-post draft if there is one
+    try { localStorage.removeItem(EDIT_DRAFT_KEY); } catch {}
+    restoreDraft();
+    return;
+  }
   try { localStorage.removeItem(DRAFT_KEY); } catch {}
   if (writerToken) {
     fetch("/api/drafts", { method: "DELETE", headers: { "x-writer-token": writerToken } }).catch(() => {});
   }
+}
+
+// Start a clean new post without losing unsaved edits (they are offered back in a banner)
+function startNewPost() {
+  if (!postForm) return;
+  resetEditorUI();
+  restoreDraft();
 }
 
 if (draftClear) draftClear.addEventListener("click", () => {
@@ -2064,7 +2158,7 @@ if (postForm) {
 
       showFeedback(`✓ "${data.post?.title || title}" ${isUpdate ? 'updated' : 'published'} successfully.`, "success");
       clearForm();
-      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      if (!isUpdate) { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
     } catch (err) {
       console.error("Publish error:", err);
       showFeedback("Failed: " + (err.message || "Unknown error"), "error");
@@ -2264,6 +2358,10 @@ async function loadPostForEdit(id) {
     if (editorPanelHeading) editorPanelHeading.textContent = "Edit Story or Article";
     if (editorPanelSub) editorPanelSub.textContent = `Editing: "${post.title}". Make your changes and click Update Post below.`;
 
+    editBaseline = draftSignature(buildCurrentDraftObj());
+    try { localStorage.removeItem(EDIT_DRAFT_KEY); } catch {}
+    if (cloudDraftBanner) cloudDraftBanner.hidden = true;
+    resetCloudBannerLabels();
     switchPanel("new-post");
     window.scrollTo({ top: 0, behavior: "smooth" });
     showFeedback(`Editing post: "${post.title}"`, "success");
@@ -2311,7 +2409,7 @@ if (postsSearch) postsSearch.addEventListener("input", () => renderPostsList(all
 if (postsCatFilter) postsCatFilter.addEventListener("change", () => renderPostsList(allPosts));
 if (refreshPostsBtn) refreshPostsBtn.addEventListener("click", fetchPosts);
 if (newPostQuickBtn) newPostQuickBtn.addEventListener("click", () => {
-  clearForm();
+  if (editingPostId) startNewPost(); else clearForm();
   switchPanel("new-post");
 });
 
@@ -2886,6 +2984,195 @@ function showUploadStatus(msg, type) {
   uploadStatus.className = "upload-status " + (type || "");
   if (type === "loading") uploadStatus.classList.add("is-loading");
 }
+
+
+// ─── Quick photo sheet: add a photo exactly where you are writing ───
+let wrSheet = null;
+let wrSheetFile = null;
+
+function cursorSpotText() {
+  if (!richEditor || !savedRange || !richEditor.contains(savedRange.commonAncestorContainer)) return null;
+  const block = getTopLevelEditorBlock(savedRange.startContainer);
+  if (!block) return null;
+  try {
+    const before = document.createRange();
+    before.setStart(block, 0);
+    before.setEnd(savedRange.startContainer, savedRange.startOffset);
+    const t = before.toString().replace(/\s+/g, " ").trim();
+    if (t) return { kind: "after", text: t.length > 54 ? "…" + t.slice(-54) : t };
+    const whole = (block.textContent || "").replace(/\s+/g, " ").trim();
+    if (whole) return { kind: "before", text: whole.length > 54 ? whole.slice(0, 54) + "…" : whole };
+    return { kind: "empty", text: "" };
+  } catch { return null; }
+}
+
+function buildPhotoSheet() {
+  if (wrSheet) return wrSheet;
+  const wrap = document.createElement("div");
+  wrap.className = "wr-sheet-backdrop";
+  wrap.hidden = true;
+  wrap.innerHTML = `
+    <div class="wr-sheet" role="dialog" aria-modal="true" aria-labelledby="wr-sheet-title">
+      <div class="wr-sheet-grip" aria-hidden="true"></div>
+      <h3 id="wr-sheet-title">Add a photo</h3>
+      <p class="wr-sheet-where"></p>
+      <button type="button" class="wr-sheet-main">📷 Take or choose a photo</button>
+      <div class="wr-sheet-gallery" hidden>
+        <div class="wr-sheet-label">Or use a photo already in this post</div>
+        <div class="wr-sheet-thumbs"></div>
+      </div>
+      <div class="wr-sheet-row">
+        <button type="button" class="wr-sheet-more">Caption, size and position…</button>
+        <button type="button" class="wr-sheet-cancel">Cancel</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+
+  wrSheetFile = document.createElement("input");
+  wrSheetFile.type = "file";
+  wrSheetFile.accept = "image/*";
+  wrSheetFile.hidden = true;
+  document.body.appendChild(wrSheetFile);
+
+  wrap.addEventListener("click", e => { if (e.target === wrap) closePhotoSheet(); });
+  wrap.querySelector(".wr-sheet-cancel").addEventListener("click", closePhotoSheet);
+  wrap.querySelector(".wr-sheet-more").addEventListener("click", () => {
+    closePhotoSheet();
+    openInlinePhotoModal({ preferCursor: true });
+  });
+  wrap.querySelector(".wr-sheet-main").addEventListener("click", () => {
+    saveDraft(true); // phones can reload the page while the camera is open
+    wrSheetFile.click();
+  });
+  wrSheetFile.addEventListener("change", async () => {
+    const file = wrSheetFile.files && wrSheetFile.files[0];
+    wrSheetFile.value = "";
+    closePhotoSheet();
+    if (file) await addPhotoFileAtCursor(file);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && wrSheet && !wrSheet.hidden) closePhotoSheet();
+  });
+  wrSheet = wrap;
+  return wrap;
+}
+
+function openPhotoSheet() {
+  if (!richEditor) return;
+  saveEditorSelection();
+  const sheet = buildPhotoSheet();
+  const where = sheet.querySelector(".wr-sheet-where");
+  const spot = cursorSpotText();
+  if (spot && spot.kind === "after") {
+    where.innerHTML = `It goes right after: <q>${esc(spot.text)}</q>`;
+  } else if (spot && spot.kind === "before") {
+    where.innerHTML = `It goes right before: <q>${esc(spot.text)}</q>`;
+  } else if (spot) {
+    where.textContent = "It goes on the empty line where your cursor is.";
+  } else {
+    where.innerHTML = `It goes at the end of the story. <span>To pick the spot, close this, tap in your text, then tap 📷 again.</span>`;
+  }
+
+  const gal = sheet.querySelector(".wr-sheet-gallery");
+  const thumbs = sheet.querySelector(".wr-sheet-thumbs");
+  const imgs = uploadedImages.filter(i => i && i.url);
+  gal.hidden = imgs.length === 0;
+  thumbs.innerHTML = imgs.map((im, i) =>
+    `<button type="button" class="wr-thumb" data-i="${i}" aria-label="Use photo ${i + 1}"><img src="${esc(im.url)}" alt="" loading="lazy" /></button>`
+  ).join("");
+  thumbs.querySelectorAll(".wr-thumb").forEach(b => {
+    b.addEventListener("click", () => {
+      const im = imgs[parseInt(b.dataset.i, 10)];
+      closePhotoSheet();
+      if (im) placePhotoAtCursor(im.url, im.caption || "", im.credit || "");
+    });
+  });
+
+  sheet.hidden = false;
+  document.body.classList.add("wr-sheet-open");
+  requestAnimationFrame(() => sheet.classList.add("is-open"));
+}
+
+function closePhotoSheet() {
+  if (!wrSheet) return;
+  wrSheet.classList.remove("is-open");
+  wrSheet.hidden = true;
+  document.body.classList.remove("wr-sheet-open");
+}
+
+function placePhotoAtCursor(url, caption = "", credit = "") {
+  insertInlinePhotoIntoBody(url, caption, credit, "center");
+  const figs = richEditor ? richEditor.querySelectorAll("figure.article-inline-image") : [];
+  let fig = null;
+  figs.forEach(f => { const im = f.querySelector("img"); if (im && im.getAttribute("src") === url) fig = f; });
+  if (fig) {
+    fig.classList.add("wr-just-added");
+    setTimeout(() => fig.classList.remove("wr-just-added"), 1600);
+    try { fig.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+  }
+  showUploadStatus("✓ Photo added. Tap ✏️ on it to add a caption.", "success");
+  return fig;
+}
+
+async function addPhotoFileAtCursor(file) {
+  if (!richEditor) return;
+  // Show the photo at the cursor straight away while it uploads
+  const tempId = "up-" + Date.now();
+  let previewUrl = "";
+  try { previewUrl = URL.createObjectURL(file); } catch {}
+  const tmp = document.createElement("div");
+  tmp.innerHTML = buildInlineFigureHTML(previewUrl || "data:,", "", "", "center").trim();
+  const fig = tmp.querySelector("figure");
+  if (fig) {
+    fig.setAttribute("data-uploading", tempId);
+    fig.insertAdjacentHTML("beforeend", `<div class="wr-upload-badge">Uploading…</div>`);
+  }
+  insertHTMLAtCursor(tmp.innerHTML, true);
+  const live = richEditor.querySelector(`figure[data-uploading="${tempId}"]`);
+  if (live) { try { live.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {} }
+  showUploadStatus("↑ Uploading photo…", "loading");
+  try {
+    const url = await uploadSingleInlineFile(file);
+    if (!url) throw new Error("Upload failed");
+    const target = richEditor.querySelector(`figure[data-uploading="${tempId}"]`);
+    if (target) {
+      const im = target.querySelector("img");
+      if (im) im.setAttribute("src", url);
+      target.removeAttribute("data-uploading");
+      const badge = target.querySelector(".wr-upload-badge");
+      if (badge) badge.remove();
+      target.classList.add("wr-just-added");
+      setTimeout(() => target.classList.remove("wr-just-added"), 1600);
+    } else {
+      placePhotoAtCursor(url);
+    }
+    syncHidden();
+    saveDraft();
+    showUploadStatus("✓ Photo added. Tap ✏️ on it to add a caption.", "success");
+  } catch (err) {
+    const target = richEditor.querySelector(`figure[data-uploading="${tempId}"]`);
+    if (target) target.remove();
+    syncHidden();
+    saveDraft();
+    showUploadStatus("✗ " + (err.message || "Photo upload failed. Please try again."), "error");
+  } finally {
+    if (previewUrl) setTimeout(() => { try { URL.revokeObjectURL(previewUrl); } catch {} }, 4000);
+  }
+}
+
+// Floating photo button for phones: always within thumb reach while writing
+(function addPhotoFab() {
+  if (!richEditor) return;
+  const fab = document.createElement("button");
+  fab.type = "button";
+  fab.className = "wr-photo-fab";
+  fab.setAttribute("aria-label", "Add a photo where your cursor is");
+  fab.innerHTML = `<span aria-hidden="true">📷</span><span class="wr-photo-fab-text">Photo</span>`;
+  fab.addEventListener("pointerdown", e => { saveEditorSelection(); if (e.pointerType !== "touch") e.preventDefault(); });
+  fab.addEventListener("click", e => { e.preventDefault(); openPhotoSheet(); });
+  document.body.appendChild(fab);
+  try { document.body.dataset.wrPanel = currentPanel; } catch {}
+})();
 
 // Handle URL parameter edit (?edit=post-id) cleanly without racing auth
 function initWriter() {

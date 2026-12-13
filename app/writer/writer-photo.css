@@ -1,0 +1,107 @@
+/* Quick photo sheet, floating photo button, compact phone toolbar */
+
+/* Photo being uploaded / just added */
+body .rich-editor figure[data-uploading] { position: relative; opacity: .7; }
+body .rich-editor figure[data-uploading] img { filter: saturate(.6); }
+body .wr-upload-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: rgba(8,12,18,.85); color: #fff;
+  font: 600 .8rem/1 system-ui, sans-serif;
+  padding: 7px 10px; border-radius: 999px;
+}
+body .rich-editor figure.wr-just-added {
+  outline: 3px solid #0FA693; outline-offset: 4px; border-radius: 8px;
+  transition: outline-color 1.2s ease;
+}
+
+/* Bottom sheet */
+body.wr-sheet-open { overflow: hidden; }
+.wr-sheet-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,.55);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.wr-sheet-backdrop[hidden] { display: none; }
+.wr-sheet {
+  width: 100%; max-width: 520px;
+  background: linear-gradient(180deg, #1b2433, #121925);
+  color: #e8edf3;
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 20px 20px 0 0;
+  padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -20px 60px rgba(0,0,0,.45);
+  transform: translateY(24px); opacity: 0;
+  transition: transform .22s ease, opacity .22s ease;
+}
+.wr-sheet-backdrop.is-open .wr-sheet { transform: none; opacity: 1; }
+@media (min-width: 769px) {
+  .wr-sheet-backdrop { align-items: center; }
+  .wr-sheet { border-radius: 20px; }
+}
+.wr-sheet-grip { width: 40px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.25); margin: 0 auto 12px; }
+.wr-sheet h3 { margin: 0 0 6px; font-size: 1.15rem; color: #fff; }
+.wr-sheet-where { margin: 0 0 14px; font-size: .92rem; line-height: 1.45; color: #b9c4d2; }
+.wr-sheet-where q { color: #fff; font-style: italic; }
+.wr-sheet-where span { display: block; margin-top: 6px; color: #f3c969; }
+.wr-sheet-main {
+  width: 100%; min-height: 54px; border: 0; border-radius: 14px;
+  background: #0FA693; color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+}
+.wr-sheet-main:active { transform: scale(.98); }
+.wr-sheet-label { margin: 16px 0 8px; font-size: .82rem; color: #9aa7b8; }
+.wr-sheet-thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.wr-sheet-thumbs::-webkit-scrollbar { display: none; }
+.wr-thumb {
+  flex: 0 0 auto; width: 76px; height: 76px; padding: 0; border-radius: 10px; overflow: hidden;
+  border: 2px solid rgba(255,255,255,.12); background: #0b0f16; cursor: pointer;
+}
+.wr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wr-thumb:active, .wr-thumb:focus-visible { border-color: #0FA693; }
+.wr-sheet-row { display: flex; gap: 10px; margin-top: 16px; }
+.wr-sheet-row button {
+  flex: 1; min-height: 46px; border-radius: 12px; cursor: pointer;
+  background: rgba(255,255,255,.06); color: #e8edf3; border: 1px solid rgba(255,255,255,.12);
+  font-size: .92rem;
+}
+.wr-sheet-row .wr-sheet-cancel { flex: 0 0 auto; padding: 0 18px; }
+
+/* Floating photo button: phones only, only while writing a post */
+.wr-photo-fab { display: none; }
+@media (max-width: 768px) {
+  body[data-wr-panel="new-post"] .wr-photo-fab {
+    display: inline-flex; align-items: center; gap: 6px;
+    position: fixed; right: 14px; z-index: 50;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    min-height: 50px; padding: 0 18px; border: 0; border-radius: 999px;
+    background: #0FA693; color: #fff; font-size: 1rem; font-weight: 700;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  }
+  body.wr-sheet-open .wr-photo-fab { display: none !important; }
+
+  /* Toolbar: one slim row that scrolls sideways instead of half the screen */
+  body .editor-toolbar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 4px !important;
+    padding: 6px !important;
+    max-height: none;
+  }
+  body .editor-toolbar::-webkit-scrollbar { display: none; }
+  body .editor-toolbar .tool-btn {
+    flex: 0 0 auto !important;
+    min-height: 38px; min-width: 38px;
+    white-space: nowrap;
+    font-size: .85rem;
+    padding: 0 10px;
+  }
+  body .editor-toolbar .tool-photo-btn {
+    order: -1;
+    background: #0FA693 !important; color: #fff !important; border-color: transparent !important;
+  }
+  body .editor-toolbar .tool-sep,
+  body .editor-toolbar .toolbar-sep { display: none; }
+}
