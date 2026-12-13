@@ -1695,8 +1695,7 @@ function updateSeoPreviewAndScore() {
   const seoDescVal = (seoDescInput?.value || "").trim();
   const rawSlugVal = (slugInput?.value || "").trim();
   const tagsList = normalizeTagsClient(document.getElementById("f-tags")?.value || "");
-  const bodyText = (richEditor?.innerText || "").trim();
-  const wordCount = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
+  const wordCount = countStoryWords();
   const hasH2 = !!(richEditor && richEditor.querySelector("h2, h3"));
 
   if (slugInput && !slugManuallyEdited && titleVal) {
@@ -1756,10 +1755,18 @@ if (seoAutoSlugBtn) {
 }
 
 // ─── Draft saving ─────────────────────────────────────────
+// Words in the story itself, leaving out the photo buttons (Edit Caption, ↑, ↓...)
+function countStoryWords() {
+  if (!richEditor) return 0;
+  const count = t => { t = (t || "").trim(); return t ? t.split(/\s+/).filter(Boolean).length : 0; };
+  let words = count(richEditor.innerText);
+  richEditor.querySelectorAll(".inline-fig-controls").forEach(el => { words -= count(el.innerText); });
+  return Math.max(0, words);
+}
+
 function updateEditorWordCount() {
   if (!editorWordCount || !richEditor) return;
-  const text = (richEditor.innerText || "").trim();
-  const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+  const words = countStoryWords();
   const mins = Math.max(1, Math.ceil(words / 200));
   editorWordCount.textContent = `${words.toLocaleString("en-US")} word${words === 1 ? "" : "s"} · ${mins} min read`;
 }
@@ -2050,9 +2057,11 @@ function resetEditorUI() {
   if (editorPanelSub) editorPanelSub.textContent = "Create rich articles, human stories, testimonies, statements, and field dispatches for the RYDA Newsroom.";
   if (richEditor) { richEditor.innerHTML = ""; syncHidden(); }
   if (formFeedback) { formFeedback.textContent = ""; formFeedback.className = "form-feedback"; }
+  if (uploadStatus) { uploadStatus.textContent = ""; uploadStatus.hidden = true; }
   if (isEditorPreview) togglePreview();
   charCountEls.forEach(el => updateCharCount(el));
   updateSeoPreviewAndScore();
+  updateEditorWordCount();
   editBaseline = "";
   resetCloudBannerLabels();
 }
@@ -2224,8 +2233,10 @@ if (postForm) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Publish failed");
 
-      showFeedback(`✓ "${data.post?.title || title}" ${isUpdate ? 'updated' : 'published'} successfully.`, "success");
       clearForm();
+      // Show the message after clearing, so it isn't wiped straight away
+      showFeedback(`✓ "${data.post?.title || title}" ${isUpdate ? 'updated' : 'published'} successfully.`, "success");
+      try { formFeedback && formFeedback.scrollIntoView({ block: "center", behavior: "smooth" }); } catch {}
       if (!isUpdate) { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
     } catch (err) {
       console.error("Publish error:", err);
@@ -3260,6 +3271,13 @@ async function addPhotoFileAtCursor(file) {
   fab.addEventListener("click", e => { e.preventDefault(); openPhotoSheet(); });
   document.body.appendChild(fab);
   try { document.body.dataset.wrPanel = currentPanel; } catch {}
+  // Only show it while the story box is on screen, so it never covers Clear Form or other buttons
+  try {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(en => document.body.classList.toggle("wr-editor-away", !en.isIntersecting));
+    });
+    io.observe(richEditor);
+  } catch {}
 })();
 
 // Handle URL parameter edit (?edit=post-id) cleanly without racing auth
