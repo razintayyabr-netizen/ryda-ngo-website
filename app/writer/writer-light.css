@@ -411,3 +411,17 @@ html body .rich-editor .wr-upload-badge { position: absolute; left: 10px; bottom
   html body .rich-editor figure.photo-grid.cols-3,
   html body .preview-body figure.photo-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* One clean font everywhere (the old mono font was not loaded and fell back to a typewriter look) */
+html body .mobile-topbar-title, html body .editor-stat-pill, html body .editor-save-pill, html body .editor-sync-pill,
+html body .char-count, html body .sb-title, html body .preview-badge, html body .preview-meta,
+html body .post-row-badge, html body .post-row-meta, html body .gallery-count, html body .login-title {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+  letter-spacing: 0;
+}
+html body .mobile-topbar-title { font-weight: 700; font-size: 1rem; }
+/* Keep "+ Add" on one line and let the toolbar scroll sideways on phones */
+html body .wr-add-btn { white-space: nowrap !important; flex: 0 0 auto; }
+html body .editor-toolbar.wr-simple-toolbar { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+html body .editor-toolbar.wr-simple-toolbar::-webkit-scrollbar { display: none; }
+html body .editor-toolbar.wr-simple-toolbar > button { flex: 0 0 auto; white-space: nowrap; }

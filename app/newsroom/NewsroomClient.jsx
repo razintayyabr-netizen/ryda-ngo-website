@@ -87,10 +87,11 @@ function Meta({ post, views, compact = false }) {
 
 function Thumb({ post, ratio = 'wide', eager = false }) {
   const c = normCat(post.category);
-  if (post.featured_image) {
+  const [broken, setBroken] = useState(false);
+  if (post.featured_image && !broken) {
     return (
       <div className={`nx-thumb nx-ratio-${ratio}`}>
-        <img src={post.featured_image} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+        <img src={post.featured_image} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBroken(true)} />
       </div>
     );
   }
@@ -358,7 +359,7 @@ export default function NewsroomClient() {
 
           {!loading && sorted.length > 0 && (
             <section className="nx-main">
-              <div className="nx-latest">
+              {!(isFront && latest.length === 0) && (<div className="nx-latest">
                 <div className="nx-section-head">
                   <h2 className="nx-section-title">
                     {isFront ? 'Latest' : q ? `Results for “${searchQuery.trim()}”` : tagQ ? `Tagged “${activeTag}”` : activeFilter}
@@ -407,7 +408,7 @@ export default function NewsroomClient() {
                     </button>
                   </div>
                 )}
-              </div>
+              </div>)}
 
               <aside className="nx-aside" aria-label="Most read">
                 {mostRead.length > 0 && (
