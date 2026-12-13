@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
+import '../app/article.css';
 
 function fmtDate(iso) {
   try {
@@ -55,6 +56,26 @@ function enhanceArticleBody(root) {
     if (QUOTE_START.test(text) && text.length >= 25) {
       el.classList.add('inline-quote');
     }
+  });
+  markParagraphHeadings(root);
+}
+
+// Writers often type sub-headings as a short plain line. Show those as real headings.
+const NOT_HEADING = /^(date|location|organi[sz]ation|source|sources|reported by|written by|photo|credit|by)\b|^\d/i;
+function markParagraphHeadings(root) {
+  const blocks = Array.from(root.children).filter(el => /^(P|DIV)$/.test(el.tagName));
+  const textOf = (el) => (el.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  blocks.forEach((el, i) => {
+    if (i < 2 || i > blocks.length - 3) return;
+    if (el.classList.contains('inline-quote') || el.querySelector('img, figure, br + br')) return;
+    const text = textOf(el);
+    if (!text || text.length < 12 || text.length > 110) return;
+    if (/[.,;:!?…"”’)]$/.test(text) || QUOTE_START.test(text) || NOT_HEADING.test(text)) return;
+    const words = text.split(' ').length;
+    if (words < 3 || words > 16) return;
+    const next = el.nextElementSibling;
+    if (!next || textOf(next).length < 60) return;
+    el.classList.add('para-heading');
   });
 }
 
@@ -684,7 +705,7 @@ export default function ArticleClient({ post: preloadedPost, slug: propSlug, can
               borderRadius: '10px',
               background: 'rgba(15, 166, 147, 0.2)',
               border: '1px solid #0FA693',
-              color: '#ffffff',
+              color: '#0F1712',
               fontWeight: '600',
               fontSize: '0.92rem',
               display: 'flex',
@@ -745,7 +766,7 @@ export default function ArticleClient({ post: preloadedPost, slug: propSlug, can
                   />
                   {lightboxImages.length > 1 && (
                     <div className="photo-badge-overlay">
-                      📷 {lightboxImages.length} Photos — Click to expand
+                      {lightboxImages.length} photos · Tap to view
                     </div>
                   )}
                 </div>
@@ -764,7 +785,7 @@ export default function ArticleClient({ post: preloadedPost, slug: propSlug, can
 
             {post.tags && post.tags.length > 0 && (
               <div className="article-tags-footer" aria-label="Article Tags">
-                <span className="article-tags-label">Tags:</span>
+                <span className="article-tags-label">Topics</span>
                 {post.tags.map(t => {
                   const cleanTag = String(t).replace(/^#+/, '').trim();
                   if (!cleanTag) return null;
@@ -784,13 +805,13 @@ export default function ArticleClient({ post: preloadedPost, slug: propSlug, can
             {/* Multi-Photo Gallery Grid */}
             {images.length > 1 && (
               <div className="article-gallery-section">
-                <h3 className="gallery-title">📷 Photo Gallery ({images.length} Photos)</h3>
+                <h3 className="gallery-title">Photos <span>{images.length}</span></h3>
                 <div className="article-gallery-grid">
                   {images.map((imgObj, i) => (
                     <div key={i} className="gallery-card-item">
                       <div className="gallery-card" onClick={() => setActiveModalIdx(i)} title="Click to view full photo">
                         <img src={imgObj.url} alt={imgObj.caption || `${post.title} — photo ${i + 1}`} loading="lazy" />
-                        <div className="gallery-card-zoom">🔍 Zoom</div>
+                        <div className="gallery-card-zoom">View</div>
                       </div>
                       {(imgObj.caption || imgObj.credit) && (
                         <div className="gallery-card-caption">
