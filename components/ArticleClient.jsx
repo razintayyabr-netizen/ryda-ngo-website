@@ -773,7 +773,7 @@ export default function ArticleClient({ post: preloadedPost, slug: propSlug, can
                 {(images[0].caption || images[0].credit) && (
                   <figcaption className="photo-caption-text">
                     {images[0].caption && <span className="photo-caption-main">{images[0].caption}</span>}
-                    {images[0].credit && <span className="photo-caption-sub">{images[0].credit}</span>}
+                    {images[0].credit && <span className="photo-caption-sub">{/^photo/i.test(String(images[0].credit).trim()) ? images[0].credit : `Photo: ${images[0].credit}`}</span>}
                   </figcaption>
                 )}
               </figure>
