@@ -1693,7 +1693,7 @@ function updateSeoPreviewAndScore() {
   const checks = [
     { label: "Clean SEO URL", ok: effectiveSlug !== "article-url-slug" && effectiveSlug.length >= 8 },
     { label: "Headline", ok: titleVal.length >= 20 },
-    { label: "Meta Summary (60–160)", ok: effectiveDesc.length >= 60 && effectiveDesc.length <= 180 },
+    { label: "Meta Summary (60–160)", ok: (seoDescVal || summaryVal).length >= 60 && (seoDescVal || summaryVal).length <= 180 },
     { label: "Cover Image", ok: uploadedImages.length > 0 },
     { label: `Tags (${tagsList.length})`, ok: tagsList.length >= 2 },
     { label: `${wordCount} words`, ok: wordCount >= 120 },
@@ -3201,6 +3201,26 @@ async function addPhotoFileAtCursor(file) {
     if (previewUrl) setTimeout(() => { try { URL.revokeObjectURL(previewUrl); } catch {} }, 4000);
   }
 }
+
+// While typing on a phone the keyboard leaves little room, so the sticky
+// Publish bar and the Photo button step aside and never cover your words.
+(function keepTypingVisible() {
+  const isPhone = () => document.documentElement.classList.contains("wr-phone") ||
+    (window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
+  const isTypingField = el => el && (el.isContentEditable ||
+    (el.tagName === "TEXTAREA") ||
+    (el.tagName === "INPUT" && !/^(checkbox|radio|file|button|submit|range|color)$/i.test(el.type || "")));
+  document.addEventListener("focusin", e => {
+    if (isPhone() && isTypingField(e.target) && !e.target.closest(".wr-sheet, .ipm-dialog, .login-card")) {
+      document.body.classList.add("wr-typing");
+    }
+  });
+  document.addEventListener("focusout", () => {
+    setTimeout(() => {
+      if (!isTypingField(document.activeElement)) document.body.classList.remove("wr-typing");
+    }, 120);
+  });
+})();
 
 // Floating photo button for phones: always within thumb reach while writing
 (function addPhotoFab() {
