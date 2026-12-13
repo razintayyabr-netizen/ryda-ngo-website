@@ -2,6 +2,11 @@ import Footer from '@/components/Footer';
 import BackToTop from '@/components/BackToTop';
 import ScrollReveal from '@/components/ScrollReveal';
 import Link from 'next/link';
+import { photoUrl, photoSrcSet } from '@/lib/photo';
+import './about-editorial.css';
+
+const BLOB = 'https://xybxt6fqk5j8sqes.public.blob.vercel-storage.com/ryda';
+const ABOUT_PHOTO = `${BLOB}/img-mwxxd8vk-53mz2.jpg`;
 
 export const metadata = {
   title: 'About RYDA — Rohingya Youth Development Association',
@@ -81,6 +86,8 @@ export default function AboutPage() {
       <main className="about-page">
         {/* Hero */}
         <section className="about-hero">
+          <img className="about-hero-img" src={photoUrl(ABOUT_PHOTO, 1200)} srcSet={photoSrcSet(ABOUT_PHOTO, [640, 1200, 1600])} sizes="100vw" alt="" fetchPriority="high" decoding="async" width="1600" height="1000" />
+          <div className="about-hero-shade" aria-hidden="true"></div>
           <div className="container">
             <div className="about-hero-inner">
               <span className="section-tag">About RYDA</span>
@@ -129,7 +136,7 @@ export default function AboutPage() {
           <div className="container">
             <div className="section-header">
               <span className="section-tag">Core Values</span>
-              <h2>What We Stand For</h2>
+              <h2>What we stand for</h2>
             </div>
             <div className="values-grid">
               {values.map((v, i) => (
@@ -148,14 +155,14 @@ export default function AboutPage() {
         {/* CTA */}
         <section className="section about-cta">
           <div className="container">
-            <h2>Partner With Us</h2>
+            <h2>Stand with Rohingya youth.</h2>
             <p>Join RYDA in our mission to empower Rohingya youth, document violations, and deliver humanitarian aid to those who need it most.</p>
             <div className="about-cta-actions">
               <Link className="is-btn-donate" href="mailto:ryda.rohingya@gmail.com?subject=Donation%20to%20RYDA">
-                <svg viewBox="0 0 20 20" fill="none" width="16" height="16"><path d="M10 15V5M10 5L6.5 8.5M10 5L13.5 8.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                Donate Now
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" fill="currentColor" /></svg>
+                Donate to RYDA
               </Link>
-              <Link className="btn btn-outline" href="/#contact">Contact Us</Link>
+              <Link className="btn btn-outline" href="/#contact">Get in touch</Link>
             </div>
           </div>
         </section>

@@ -1,0 +1,83 @@
+/* About page: same editorial system as the home and article pages */
+main.about-page {
+  --ab-green: #17552A;
+  --ab-deep: #0E2A18;
+  --ab-paper: #FBFAF7;
+  --ab-sand: #F4F1EA;
+  --ab-ink: #14201A;
+  --ab-muted: #59635C;
+  --ab-line: #E5E1D8;
+  --ab-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  background: var(--ab-paper);
+  color: var(--ab-ink);
+  overflow-x: clip;
+}
+main.about-page .section-tag {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: none; border: 0; padding: 0;
+  color: var(--ab-green); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+}
+main.about-page .section-tag::before { content: ''; width: 22px; height: 2px; background: currentColor; border-radius: 2px; }
+main.about-page :is(h1, h2) { font-family: var(--ab-serif); font-weight: 600; letter-spacing: -0.015em; }
+
+/* Hero with a real photo */
+main.about-page .about-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: var(--ab-deep); border: 0;
+  min-height: min(72vh, 620px); display: flex; align-items: flex-end;
+  padding: 96px 0 44px;
+}
+main.about-page .about-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+main.about-page .about-hero-shade {
+  position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(14, 42, 24, 0.25) 0%, rgba(14, 42, 24, 0.6) 45%, rgba(14, 42, 24, 0.95) 100%);
+}
+main.about-page .about-hero .section-tag { color: rgba(255, 255, 255, 0.85); }
+main.about-page .about-hero h1 { color: #fff; font-size: clamp(2.4rem, 9.5vw, 4.4rem); line-height: 1.04; margin: 14px 0 16px; max-width: 16ch; }
+main.about-page .about-hero-sub { color: rgba(255, 255, 255, 0.86); font-size: clamp(1.05rem, 3.8vw, 1.25rem); line-height: 1.6; max-width: 560px; }
+
+/* Mission text reads like an article */
+main.about-page .about-mission { background: var(--ab-paper); padding: 64px 0; }
+main.about-page .about-text p {
+  font-family: var(--ab-serif); font-size: 1.2rem; line-height: 1.75; color: #26302A; margin-bottom: 1.3rem;
+}
+main.about-page .about-text p:first-child { font-size: clamp(1.35rem, 4.6vw, 1.6rem); line-height: 1.55; color: var(--ab-ink); }
+main.about-page .about-stats { gap: 0; border-top: 1px solid var(--ab-line); }
+main.about-page .about-stat-card {
+  background: none; border: 0; border-bottom: 1px solid var(--ab-line); border-radius: 0; padding: 18px 0;
+}
+main.about-page .about-stat-num { font-family: var(--ab-serif); font-weight: 600; font-size: 2rem; color: var(--ab-green); }
+main.about-page .about-stat-label { color: var(--ab-muted); }
+
+/* Values */
+main.about-page .about-values { background: var(--ab-sand); padding: 64px 0; }
+main.about-page .section-header { text-align: left; max-width: 680px; margin: 0 0 28px; }
+main.about-page .section-header h2 { font-size: clamp(2rem, 6.4vw, 3rem); line-height: 1.08; color: var(--ab-ink); margin-top: 10px; }
+main.about-page .values-grid { gap: 0 28px; }
+main.about-page .value-card {
+  background: none; border: 0; border-top: 1px solid var(--ab-line); border-radius: 0; padding: 20px 0;
+}
+main.about-page .value-card:hover { transform: none; box-shadow: none; }
+main.about-page .value-icon { color: var(--ab-green); margin-bottom: 10px; }
+main.about-page .value-card h3 { font-family: var(--ab-serif); font-size: 1.3rem; font-weight: 600; color: var(--ab-ink); }
+main.about-page .value-card p { color: var(--ab-muted); font-size: 0.97rem; }
+
+/* Call to action */
+main.about-page .about-cta { background: var(--ab-green); color: #fff; padding: 72px 0; text-align: left; }
+main.about-page .about-cta h2 { color: #fff; font-size: clamp(2.2rem, 7.5vw, 3.4rem); line-height: 1.08; }
+main.about-page .about-cta p { color: rgba(255, 255, 255, 0.88); margin: 0 0 28px; max-width: 560px; font-size: 1.05rem; }
+main.about-page .about-cta-actions { justify-content: flex-start; gap: 12px; }
+main.about-page .about-cta-actions a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 0 26px; border-radius: 999px; font-weight: 700; font-size: 1rem; text-decoration: none;
+}
+main.about-page .about-cta .is-btn-donate { background: #fff; color: var(--ab-deep); border: 0; box-shadow: none; }
+main.about-page .about-cta .is-btn-donate svg { color: #B4234F; }
+main.about-page .about-cta .is-btn-donate:hover { background: #EAF3EC; color: var(--ab-deep); }
+main.about-page .about-cta .btn-outline { background: none; color: #fff; border: 1.5px solid rgba(255, 255, 255, 0.55); }
+main.about-page .about-cta .btn-outline:hover { background: #fff; color: var(--ab-deep); }
+
+@media (min-width: 960px) {
+  main.about-page .about-mission, main.about-page .about-values { padding: 104px 0; }
+  main.about-page .about-hero { padding-top: 140px; }
+}
