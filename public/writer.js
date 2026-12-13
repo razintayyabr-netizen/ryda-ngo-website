@@ -1002,7 +1002,7 @@ function insertInlinePhotoAfterBlock(blockIdx, url, caption = "", credit = "", l
   try {
     fig.scrollIntoView({ behavior: "smooth", block: "center" });
   } catch {}
-  showUploadStatus("✓ Photo inserted in the middle of your article", "success");
+  showUploadStatus("✓ Photo added to your story", "success");
   return fig;
 }
 

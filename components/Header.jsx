@@ -34,7 +34,7 @@ export default function Header() {
     return pathname === href;
   };
 
-  if (pathname && pathname.startsWith('/writer')) return null;
+  if (pathname === '/writer') return null;
 
   return (
     <>
