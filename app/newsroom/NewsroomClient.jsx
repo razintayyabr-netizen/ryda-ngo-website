@@ -1,33 +1,129 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
 
-function fmtDate(iso) {
+/* ─── helpers ─────────────────────────────────────────────── */
+function fmtDate(iso, style = 'long') {
   try {
-    return new Intl.DateTimeFormat("en-US", { year: "numeric", month: "long", day: "numeric" }).format(new Date(iso));
+    const opts = style === 'short'
+      ? { month: 'short', day: 'numeric', year: 'numeric' }
+      : { year: 'numeric', month: 'long', day: 'numeric' };
+    return new Intl.DateTimeFormat('en-US', opts).format(new Date(iso));
   } catch {
-    return iso;
+    return iso || '';
   }
 }
 
+function timeAgo(iso) {
+  const t = new Date(iso).getTime();
+  if (!t) return '';
+  const diff = Date.now() - t;
+  const h = Math.floor(diff / 3600000);
+  if (h < 1) return 'Just now';
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d} day${d === 1 ? '' : 's'} ago`;
+  return fmtDate(iso, 'short');
+}
+
+const CAT_ALIASES = { report: 'Reports', article: 'Articles', story: 'Stories', statement: 'Statements', 'media coverage': 'Media' };
+function normCat(c) {
+  const raw = String(c || '').trim();
+  return CAT_ALIASES[raw.toLowerCase()] || raw || 'News';
+}
+
+const CAT_TONE = {
+  Reports: 'red', 'Field Reports': 'red', Emergency: 'red', Documentation: 'red',
+  Stories: 'amber', Campaigns: 'amber', Media: 'amber',
+  Articles: 'green', Statements: 'ink', Advocacy: 'ink',
+  Training: 'blue', Leadership: 'blue', Research: 'blue', Humanitarian: 'green',
+};
+const tone = (c) => CAT_TONE[normCat(c)] || 'green';
+
+function readMins(post) {
+  const words = String(post.content || '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 220));
+}
+
+const postDate = (p) => p.date || p.createdAt;
+const hrefOf = (p) => `/${p.slug || p.id}`;
+
+/* ─── icons ───────────────────────────────────────────────── */
+const IconSearch = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+);
+const IconEye = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" /><circle cx="12" cy="12" r="3.2" /></svg>
+);
+const IconClock = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+);
+const IconArrow = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+);
+const IconClose = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+);
+
+/* ─── small pieces ────────────────────────────────────────── */
+function Kicker({ post }) {
+  const c = normCat(post.category);
+  return <span className={`nx-kicker nx-tone-${tone(c)}`}>{c}</span>;
+}
+
+function Meta({ post, views, compact = false }) {
+  return (
+    <div className="nx-meta">
+      {!compact && post.author && <span className="nx-meta-author">{post.author}</span>}
+      <time dateTime={postDate(post)}>{timeAgo(postDate(post))}</time>
+      {!compact && <span className="nx-meta-item"><IconClock />{readMins(post)} min read</span>}
+      {views > 0 && <span className="nx-meta-item"><IconEye />{views.toLocaleString('en-US')}</span>}
+    </div>
+  );
+}
+
+function Thumb({ post, ratio = 'wide', eager = false }) {
+  const c = normCat(post.category);
+  if (post.featured_image) {
+    return (
+      <div className={`nx-thumb nx-ratio-${ratio}`}>
+        <img src={post.featured_image} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+      </div>
+    );
+  }
+  return (
+    <div className={`nx-thumb nx-ratio-${ratio} nx-thumb-empty nx-tone-bg-${tone(c)}`} aria-hidden="true">
+      <span>{c}</span>
+    </div>
+  );
+}
+
+function WriterTools({ post, onDelete, deleting }) {
+  return (
+    <div className="nx-writer-tools">
+      <Link href={`/writer?edit=${encodeURIComponent(post.id || post.slug)}`} onClick={(e) => e.stopPropagation()}>Edit</Link>
+      <button type="button" onClick={(e) => onDelete(e, post)} disabled={deleting}>{deleting ? '…' : 'Delete'}</button>
+    </div>
+  );
+}
+
+/* ─── page ────────────────────────────────────────────────── */
 export default function NewsroomClient() {
   const searchParams = useSearchParams();
-  const initialTag = searchParams.get('tag') || '';
-  const initialQuery = searchParams.get('q') || '';
-
   const [allNews, setAllNews] = useState([]);
   const [activeFilter, setActiveFilter] = useState('');
-  const [activeTag, setActiveTag] = useState(initialTag);
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [activeTag, setActiveTag] = useState(searchParams.get('tag') || '');
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [loading, setLoading] = useState(true);
   const [isWriter, setIsWriter] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [adminToast, setAdminToast] = useState(null);
   const [viewMap, setViewMap] = useState({});
-  const gridRef = useRef(null);
+  const [shown, setShown] = useState(12);
+  const [today, setToday] = useState('');
 
   useEffect(() => {
     setActiveTag(searchParams.get('tag') || '');
@@ -36,62 +132,54 @@ export default function NewsroomClient() {
   }, [searchParams]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const token = sessionStorage.getItem('ryda_writer_token') || localStorage.getItem('ryda_writer_token');
-        setIsWriter(!!token);
-      } catch {}
-    }
+    try {
+      const token = sessionStorage.getItem('ryda_writer_token') || localStorage.getItem('ryda_writer_token');
+      setIsWriter(!!token);
+    } catch {}
+    try {
+      setToday(new Intl.DateTimeFormat('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date()));
+    } catch {}
   }, []);
 
-  const loadNews = async () => {
-    try {
-      const res = await fetch('/api/posts');
-      if (res.ok) {
-        const data = await res.json();
-        setAllNews(Array.isArray(data) ? data : (data.posts || []));
-      }
-    } catch (err) {
-      console.error('Failed to load news:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadNews();
+    (async () => {
+      try {
+        const res = await fetch('/api/posts');
+        if (res.ok) {
+          const data = await res.json();
+          setAllNews(Array.isArray(data) ? data : (data.posts || []));
+        }
+      } catch (err) {
+        console.error('Failed to load news:', err);
+      } finally {
+        setLoading(false);
+      }
+    })();
     fetch('/api/views?all=1', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : {}))
       .then(d => setViewMap(d && typeof d === 'object' ? d : {}))
       .catch(() => {});
-    const safetyTimer = setTimeout(() => {
-      setLoading(false);
-    }, 8000);
-    return () => clearTimeout(safetyTimer);
+    const safety = setTimeout(() => setLoading(false), 8000);
+    return () => clearTimeout(safety);
   }, []);
 
-  const handleDeleteCard = async (e, post) => {
+  useEffect(() => { setShown(12); }, [activeFilter, activeTag, searchQuery]);
+
+  const handleDelete = async (e, post) => {
     e.preventDefault();
     e.stopPropagation();
-
-    const ok = window.confirm(`Permanently delete post:\n"${post.title}"?\n\nThis will remove it from the live website immediately.`);
-    if (!ok) return;
-
+    if (!window.confirm(`Permanently delete post:\n"${post.title}"?\n\nThis will remove it from the live website immediately.`)) return;
     setDeletingId(post.id);
     try {
-      const token = typeof window !== 'undefined'
-        ? (sessionStorage.getItem('ryda_writer_token') || localStorage.getItem('ryda_writer_token') || '')
-        : '';
-      const idToDelete = post.id || post.slug;
-      const res = await fetch(`/api/posts/${encodeURIComponent(idToDelete)}`, {
+      const token = sessionStorage.getItem('ryda_writer_token') || localStorage.getItem('ryda_writer_token') || '';
+      const res = await fetch(`/api/posts/${encodeURIComponent(post.id || post.slug)}`, {
         method: 'DELETE',
-        headers: { 'x-writer-token': token }
+        headers: { 'x-writer-token': token },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Delete failed');
-
       setAllNews(prev => prev.filter(p => p.id !== post.id && p.slug !== post.slug));
-      setAdminToast(`✓ Post "${post.title}" has been deleted.`);
+      setAdminToast(`Deleted “${post.title}”.`);
       setTimeout(() => setAdminToast(null), 3500);
     } catch (err) {
       alert('Could not delete post: ' + (err.message || 'Unknown error'));
@@ -101,361 +189,253 @@ export default function NewsroomClient() {
   };
 
   const handleLogout = () => {
-    if (confirm('Log out from Writer Mode?')) {
-      try { sessionStorage.removeItem('ryda_writer_token'); } catch {}
-      try { localStorage.removeItem('ryda_writer_token'); } catch {}
-      setIsWriter(false);
-    }
+    if (!confirm('Log out from Writer Mode?')) return;
+    try { sessionStorage.removeItem('ryda_writer_token'); } catch {}
+    try { localStorage.removeItem('ryda_writer_token'); } catch {}
+    setIsWriter(false);
   };
 
-  const matchesCategory = (postCat, filter) => {
-    if (!filter) return true;
-    if (!postCat) return false;
-    const c1 = postCat.toLowerCase().replace(/s$/, '').trim();
-    const c2 = filter.toLowerCase().replace(/s$/, '').trim();
-    if (c1 === c2) return true;
-    if ((c2 === 'media' || c2 === 'media coverage') && (c1 === 'media' || c1 === 'media coverage')) return true;
-    return postCat.toLowerCase() === filter.toLowerCase();
-  };
+  const sorted = useMemo(
+    () => [...allNews].sort((a, b) => new Date(postDate(b) || 0) - new Date(postDate(a) || 0)),
+    [allNews]
+  );
 
-  const matchesTag = (postTags, tagFilter) => {
-    if (!tagFilter) return true;
-    if (!Array.isArray(postTags)) return false;
-    const target = tagFilter.toLowerCase().replace(/^#+/, '').trim();
-    return postTags.some(t => String(t).toLowerCase().replace(/^#+/, '').includes(target));
-  };
+  // Sections that actually have posts, most used first
+  const categories = useMemo(() => {
+    const counts = {};
+    sorted.forEach(p => { const c = normCat(p.category); counts[c] = (counts[c] || 0) + 1; });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  }, [sorted]);
 
-  const filteredNews = allNews
-    .filter(n => matchesCategory(n.category, activeFilter))
-    .filter(n => matchesTag(n.tags, activeTag))
-    .filter(n => {
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
-      return (
-        (n.title && n.title.toLowerCase().includes(q)) ||
-        (n.summary && n.summary.toLowerCase().includes(q)) ||
-        (n.category && n.category.toLowerCase().includes(q)) ||
-        (n.author && n.author.toLowerCase().includes(q)) ||
-        (Array.isArray(n.tags) && n.tags.some(t => t.toLowerCase().includes(q)))
-      );
-    });
+  const q = searchQuery.trim().toLowerCase();
+  const tagQ = activeTag.toLowerCase().replace(/^#+/, '').trim();
+  const filtered = sorted.filter(n => {
+    if (activeFilter && normCat(n.category) !== activeFilter) return false;
+    if (tagQ && !(Array.isArray(n.tags) && n.tags.some(t => String(t).toLowerCase().replace(/^#+/, '').includes(tagQ)))) return false;
+    if (!q) return true;
+    return [n.title, n.summary, n.category, n.author, ...(Array.isArray(n.tags) ? n.tags : [])]
+      .some(v => v && String(v).toLowerCase().includes(q));
+  });
 
-  const sortedNews = [...filteredNews].sort((a, b) => new Date(b.date || b.createdAt || 0) - new Date(a.date || a.createdAt || 0));
+  const isFront = !activeFilter && !tagQ && !q;
+  const withImg = sorted.filter(p => p.featured_image);
+  const lead = isFront ? (withImg[0] || sorted[0]) : null;
+  const side = isFront ? sorted.filter(p => p !== lead).slice(0, 4) : [];
+  const used = new Set([lead, ...side].filter(Boolean).map(p => p.id));
+  const stories = isFront ? sorted.filter(p => normCat(p.category) === 'Stories' && p.featured_image && !used.has(p.id)).slice(0, 8) : [];
+  const mostRead = [...sorted]
+    .filter(p => (viewMap[p.id] || 0) > 0)
+    .sort((a, b) => (viewMap[b.id] || 0) - (viewMap[a.id] || 0))
+    .slice(0, 5);
+  const latest = isFront ? sorted.filter(p => !used.has(p.id)) : filtered;
+  const visible = latest.slice(0, shown);
 
-  useEffect(() => {
-    if (!loading && gridRef.current && "IntersectionObserver" in window) {
-      const obs = new IntersectionObserver(
-        (entries) => {
-          entries.forEach(e => {
-            if (e.isIntersecting) {
-              e.target.classList.add("is-visible");
-              obs.unobserve(e.target);
-            }
-          });
-        },
-        { threshold: 0.05 }
-      );
-      const cards = gridRef.current.querySelectorAll('.nr-card');
-      cards.forEach(c => obs.observe(c));
-      return () => obs.disconnect();
-    }
-  }, [loading, sortedNews]);
-
-  const categories = [
-    { key: '', label: 'All' },
-    { key: 'Stories', label: 'Stories' },
-    { key: 'Articles', label: 'Articles' },
-    { key: 'Statements', label: 'Statements' },
-    { key: 'Reports', label: 'Reports' },
-    { key: 'Emergency', label: 'Emergency' },
-    { key: 'Advocacy', label: 'Advocacy' },
-    { key: 'Leadership', label: 'Leadership' },
-    { key: 'Research', label: 'Research' },
-    { key: 'Documentation', label: 'Documentation' },
-    { key: 'Humanitarian', label: 'Humanitarian' },
-    { key: 'Training', label: 'Training' },
-    { key: 'Field Reports', label: 'Field Reports' },
-    { key: 'Media', label: 'Media' },
-    { key: 'Campaigns', label: 'Campaigns' },
-  ];
+  const chip = (key, label) => (
+    <button
+      key={key || 'all'}
+      type="button"
+      role="tab"
+      aria-selected={activeFilter === key}
+      className={`nx-chip ${activeFilter === key ? 'is-active' : ''}`}
+      onClick={() => { setActiveFilter(key); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <>
-      {/* Toast feedback for writer actions */}
-      {adminToast && (
-        <div style={{
-          position: 'fixed',
-          bottom: '24px',
-          right: '24px',
-          zIndex: 99999,
-          background: '#0B4D41',
-          color: '#ffffff',
-          padding: '14px 24px',
-          borderRadius: '12px',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
-          border: '1px solid #0FA693',
-          fontWeight: 600,
-          animation: 'fadeIn 0.2s ease-out'
-        }}>
-          {adminToast}
-        </div>
-      )}
+      {adminToast && <div className="nx-toast" role="status">{adminToast}</div>}
 
-      {/* Writer Admin Floating Bar */}
       {isWriter && (
-        <div style={{
-          background: 'linear-gradient(90deg, #0B4D41, #121826)',
-          borderBottom: '1px solid rgba(15, 166, 147, 0.4)',
-          padding: '10px 24px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px',
-          fontSize: '0.88rem',
-          color: '#ffffff',
-          position: 'sticky',
-          top: 0,
-          zIndex: 999
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{
-              background: '#0FA693',
-              color: '#ffffff',
-              padding: '2px 8px',
-              borderRadius: '999px',
-              fontWeight: 800,
-              fontSize: '0.75rem',
-              letterSpacing: '0.05em'
-            }}>WRITER MODE</span>
-            <span style={{ color: 'rgba(255,255,255,0.85)' }}>You can edit or delete articles directly from this page.</span>
-          </div>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Link href="/writer" style={{
-              background: '#0FA693',
-              color: '#ffffff',
-              padding: '5px 14px',
-              borderRadius: '6px',
-              fontWeight: 600,
-              textDecoration: 'none',
-              fontSize: '0.84rem'
-            }}>
-              ＋ Create New Post
-            </Link>
-            <Link href="/writer" style={{
-              background: 'rgba(255,255,255,0.1)',
-              color: '#ffffff',
-              padding: '5px 14px',
-              borderRadius: '6px',
-              fontWeight: 600,
-              textDecoration: 'none',
-              fontSize: '0.84rem'
-            }}>
-              Writer Dashboard
-            </Link>
-            <button type="button" onClick={handleLogout} style={{
-              background: 'none',
-              border: 'none',
-              color: 'rgba(255,255,255,0.6)',
-              cursor: 'pointer',
-              fontSize: '0.84rem',
-              padding: '4px 8px'
-            }}>
-              Log Out
-            </button>
+        <div className="nx-writer-bar">
+          <span className="nx-writer-badge">Writer mode</span>
+          <span className="nx-writer-note">You can edit or delete posts from this page.</span>
+          <div className="nx-writer-actions">
+            <Link href="/writer" className="nx-btn nx-btn-primary nx-btn-sm">＋ Create new post</Link>
+            <button type="button" className="nx-btn nx-btn-ghost nx-btn-sm" onClick={handleLogout}>Log out</button>
           </div>
         </div>
       )}
 
-      <main>
-        {/* Hero Banner */}
-        <section className="nr-hero">
-          <div className="nr-hero-bg">
-            <div className="nr-hero-glow nr-hero-glow-1"></div>
-            <div className="nr-hero-glow nr-hero-glow-2"></div>
-            <div className="hero-lines"></div>
-          </div>
-          <div className="nr-hero-content">
-            <span className="section-tag">Newsroom</span>
-            <h1>Updates, Statements &amp; Reports</h1>
-            <p>Stay informed with RYDA&apos;s public statements, human rights documentation, survivor stories, emergency updates, and campaign announcements.</p>
-          </div>
-        </section>
-
-        {/* Filters + Search */}
-        <section className="nr-controls">
-          <div className="nr-controls-inner">
-            <div className="nr-tabs" role="tablist" aria-label="Category filters">
-              {categories.map(cat => (
-                <button
-                  key={cat.key}
-                  className={`tab ${activeFilter === cat.key ? 'is-active' : ''}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeFilter === cat.key}
-                  onClick={() => setActiveFilter(cat.key)}
-                >
-                  {cat.label}
-                </button>
-              ))}
+      <main className="nx">
+        <header className="nx-masthead">
+          <div className="nx-wrap">
+            <div className="nx-dateline">
+              <span>{today}</span>
+              <span className="nx-dateline-place">Cox&apos;s Bazar · Arakan</span>
             </div>
-            <div className="nr-search-wrap">
-              <svg viewBox="0 0 20 20" fill="none" width="18" height="18"><circle cx="9" cy="9" r="6" stroke="currentColor" strokeWidth="1.5"/><path d="M14 14L18 18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+            <h1 className="nx-title">The RYDA Newsroom</h1>
+            <p className="nx-tagline">Reports, survivor stories and statements from the Rohingya camps and Arakan, written by Rohingya youth.</p>
+          </div>
+        </header>
+
+        <nav className="nx-bar" aria-label="Newsroom sections">
+          <div className="nx-wrap nx-bar-inner">
+            <div className="nx-chips" role="tablist" aria-label="Sections">
+              {chip('', 'Top stories')}
+              {categories.map(c => chip(c, c))}
+            </div>
+            <label className="nx-search">
+              <IconSearch />
               <input
-                className="nr-search"
                 type="search"
-                placeholder="Search articles & stories…"
+                placeholder="Search the newsroom"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search the newsroom"
               />
-            </div>
+            </label>
           </div>
-          {activeTag && (
-            <div className="nr-controls-inner" style={{ marginTop: '12px', justifyContent: 'flex-start', gap: '10px', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.88rem', color: '#2c5a32', fontWeight: 600 }}>
-                Filtering by tag: <strong>{activeTag}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveTag('')}
-                className="tab is-active"
-                style={{ padding: '4px 12px', fontSize: '0.78rem' }}
-              >
-                ✕ Clear Tag
-              </button>
+        </nav>
+
+        <div className="nx-wrap">
+          {loading && (
+            <div className="nx-skeleton" aria-busy="true" aria-label="Loading stories">
+              <div className="nx-sk nx-sk-lead" />
+              <div className="nx-sk-col">{[1, 2, 3].map(i => <div className="nx-sk nx-sk-row" key={i} />)}</div>
             </div>
           )}
-        </section>
 
-        {/* Posts Grid */}
-        <section className="nr-listing">
-          <div className="nr-grid" ref={gridRef}>
-            {loading && [1, 2, 3, 4, 5, 6].map(i => (
-              <div className="nr-card skeleton" key={i}>
-                <div className="skeleton-badge"></div>
-                <div className="skeleton-title"></div>
-                <div className="skeleton-line"></div>
-                <div className="skeleton-line"></div>
-                <div className="skeleton-footer"></div>
+          {!loading && sorted.length === 0 && (
+            <div className="nx-empty"><p>No stories have been published yet.</p></div>
+          )}
+
+          {!loading && lead && (
+            <section className="nx-front" aria-label="Top stories">
+              <article className="nx-lead">
+                <Link href={hrefOf(lead)} className="nx-lead-link">
+                  <Thumb post={lead} ratio="lead" eager />
+                  <div className="nx-lead-body">
+                    <Kicker post={lead} />
+                    <h2 className="nx-lead-title">{lead.title}</h2>
+                    {lead.summary && <p className="nx-lead-summary">{lead.summary}</p>}
+                    <Meta post={lead} views={viewMap[lead.id]} />
+                  </div>
+                </Link>
+                {isWriter && <WriterTools post={lead} onDelete={handleDelete} deleting={deletingId === lead.id} />}
+              </article>
+
+              <div className="nx-side">
+                <h2 className="nx-section-label">Top headlines</h2>
+                {side.map(p => (
+                  <article className="nx-side-item" key={p.id}>
+                    <Link href={hrefOf(p)} className="nx-side-link">
+                      <div className="nx-side-text">
+                        <Kicker post={p} />
+                        <h3>{p.title}</h3>
+                        <Meta post={p} views={viewMap[p.id]} compact />
+                      </div>
+                      <Thumb post={p} ratio="square" />
+                    </Link>
+                    {isWriter && <WriterTools post={p} onDelete={handleDelete} deleting={deletingId === p.id} />}
+                  </article>
+                ))}
               </div>
-            ))}
+            </section>
+          )}
 
-            {!loading && sortedNews.length === 0 && (
-              <div className="nr-empty">
-                <svg viewBox="0 0 24 24" fill="none" width="48" height="48"><path d="M9 12H15M12 9V15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/></svg>
-                <p>No articles or stories found matching your criteria.</p>
+          {!loading && stories.length > 0 && (
+            <section className="nx-stories" aria-label="Human stories">
+              <div className="nx-section-head">
+                <h2 className="nx-section-title">Human stories</h2>
+                <button type="button" className="nx-link-btn" onClick={() => setActiveFilter('Stories')}>All stories <IconArrow /></button>
               </div>
-            )}
-
-            {!loading && sortedNews.map((item, idx) => {
-              const href = `/${item.slug || item.id}`;
-              const isStory = (item.category || '').toLowerCase().includes('stor');
-              const isItemDeleting = deletingId === item.id;
-
-              return (
-                <div
-                  key={item.id}
-                  className={`nr-card-wrap ${isItemDeleting ? 'is-deleting' : ''}`}
-                  style={{ position: 'relative', display: 'flex', flexDirection: 'column' }}
-                >
-                  <Link
-                    href={href}
-                    className={`nr-card reveal ${isStory ? 'is-story-card' : ''}`}
-                    style={{ '--delay': `${Math.min(idx * 0.05, 0.3)}s`, width: '100%', height: '100%' }}
-                  >
-                    {item.featured_image && (
-                      <div className="nr-card-image">
-                        <img src={item.featured_image} alt={item.title || ''} loading="lazy" />
-                        {isStory && <span className="story-ribbon">📖 Story</span>}
-                      </div>
-                    )}
-                    <div className="nr-card-body">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                        <span className={`news-badge ${isStory ? 'badge-story' : ''}`}>{item.category}</span>
-                        {viewMap[item.id] > 0 && (
-                          <span className="nr-card-views" title={`${viewMap[item.id].toLocaleString('en-US')} views`}>
-                            <svg viewBox="0 0 24 24" fill="none" width="14" height="14" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.8"/></svg>
-                            {viewMap[item.id].toLocaleString('en-US')}
-                          </span>
-                        )}
-                      </div>
-                      <h3>{item.title}</h3>
-                      <p>{item.summary}</p>
-                      <div className="nr-card-footer">
-                        <span className="nr-card-author">{item.author}</span>
-                        <span className="nr-card-date">{fmtDate(item.date || item.createdAt)}</span>
-                      </div>
-                      <span className="nr-card-read">
-                        {isStory ? 'Read Full Story' : 'Read Article'}
-                        <svg viewBox="0 0 20 20" fill="none" width="16" height="16"><path d="M4 10H16M12 6L16 10L12 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                      </span>
+              <div className="nx-stories-track">
+                {stories.map(p => (
+                  <Link href={hrefOf(p)} className="nx-story" key={p.id}>
+                    <img src={p.featured_image} alt="" loading="lazy" decoding="async" />
+                    <div className="nx-story-shade" />
+                    <div className="nx-story-text">
+                      <span className="nx-story-kicker">Story</span>
+                      <h3>{p.title}</h3>
                     </div>
                   </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
-                  {/* Writer quick action buttons overlay on cards */}
-                  {isWriter && (
-                    <div style={{
-                      position: 'absolute',
-                      top: '12px',
-                      right: '12px',
-                      zIndex: 10,
-                      display: 'flex',
-                      gap: '6px',
-                      background: 'rgba(18, 24, 38, 0.88)',
-                      backdropFilter: 'blur(8px)',
-                      padding: '4px 6px',
-                      borderRadius: '999px',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.4)'
-                    }}>
-                      <Link
-                        href={`/writer?edit=${encodeURIComponent(item.id || item.slug)}`}
-                        onClick={(e) => e.stopPropagation()}
-                        style={{
-                          background: '#0FA693',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '999px',
-                          padding: '3px 10px',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          textDecoration: 'none',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px'
-                        }}
-                        title="Edit this post in Writer Panel"
-                      >
-                        ✏️ Edit
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteCard(e, item)}
-                        disabled={isItemDeleting}
-                        style={{
-                          background: 'rgba(220, 38, 38, 0.85)',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '999px',
-                          padding: '3px 10px',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          cursor: isItemDeleting ? 'not-allowed' : 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px'
-                        }}
-                        title="Permanently delete this post"
-                      >
-                        {isItemDeleting ? '…' : '🗑️ Delete'}
-                      </button>
-                    </div>
+          {!loading && sorted.length > 0 && (
+            <section className="nx-main">
+              <div className="nx-latest">
+                <div className="nx-section-head">
+                  <h2 className="nx-section-title">
+                    {isFront ? 'Latest' : q ? `Results for “${searchQuery.trim()}”` : tagQ ? `Tagged “${activeTag}”` : activeFilter}
+                  </h2>
+                  {!isFront && (
+                    <span className="nx-count">{filtered.length} {filtered.length === 1 ? 'story' : 'stories'}</span>
                   )}
                 </div>
-              );
-            })}
-          </div>
-        </section>
+
+                {(tagQ || q || activeFilter) && (
+                  <div className="nx-active-filters">
+                    {activeFilter && <button type="button" className="nx-pill" onClick={() => setActiveFilter('')}>{activeFilter} <IconClose /></button>}
+                    {tagQ && <button type="button" className="nx-pill" onClick={() => setActiveTag('')}>#{activeTag} <IconClose /></button>}
+                    {q && <button type="button" className="nx-pill" onClick={() => setSearchQuery('')}>“{searchQuery.trim()}” <IconClose /></button>}
+                  </div>
+                )}
+
+                {visible.length === 0 && (
+                  <div className="nx-empty">
+                    <p>Nothing matches that yet.</p>
+                    <button type="button" className="nx-btn nx-btn-outline" onClick={() => { setActiveFilter(''); setActiveTag(''); setSearchQuery(''); }}>Show all stories</button>
+                  </div>
+                )}
+
+                <div className="nx-list">
+                  {visible.map((p, i) => (
+                    <article className={`nx-row ${!isFront && i === 0 && p.featured_image ? 'nx-row-feature' : ''}`} key={p.id}>
+                      <Link href={hrefOf(p)} className="nx-row-link">
+                        <Thumb post={p} ratio={!isFront && i === 0 ? 'lead' : 'wide'} />
+                        <div className="nx-row-body">
+                          <Kicker post={p} />
+                          <h3 className="nx-row-title">{p.title}</h3>
+                          {p.summary && <p className="nx-row-summary">{p.summary}</p>}
+                          <Meta post={p} views={viewMap[p.id]} />
+                        </div>
+                      </Link>
+                      {isWriter && <WriterTools post={p} onDelete={handleDelete} deleting={deletingId === p.id} />}
+                    </article>
+                  ))}
+                </div>
+
+                {latest.length > shown && (
+                  <div className="nx-more">
+                    <button type="button" className="nx-btn nx-btn-outline" onClick={() => setShown(s => s + 12)}>
+                      Load more stories
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <aside className="nx-aside" aria-label="Most read">
+                {mostRead.length > 0 && (
+                  <div className="nx-mostread">
+                    <h2 className="nx-section-label">Most read</h2>
+                    <ol>
+                      {mostRead.map((p, i) => (
+                        <li key={p.id}>
+                          <span className="nx-rank">{i + 1}</span>
+                          <Link href={hrefOf(p)}>
+                            <span className="nx-mr-title">{p.title}</span>
+                            <span className="nx-mr-meta"><IconEye />{(viewMap[p.id] || 0).toLocaleString('en-US')} views</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+                <div className="nx-about-card">
+                  <h2>Reporting from the camps</h2>
+                  <p>RYDA documents rights violations and shares the voices of Rohingya families in Bangladesh and Myanmar.</p>
+                  <Link href="/#contact" className="nx-btn nx-btn-primary nx-btn-block">Send us a tip or story</Link>
+                  <a href="/feed.xml" className="nx-rss">Follow with RSS</a>
+                </div>
+              </aside>
+            </section>
+          )}
+        </div>
       </main>
       <Footer />
     </>
