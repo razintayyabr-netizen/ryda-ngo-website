@@ -684,6 +684,7 @@ function buildInlineFigureHTML(url, caption = "", credit = "", layout = "center"
 
 function decorateInlineFigures() {
   if (!richEditor) return;
+  decorateExtraBlocks();
   richEditor.querySelectorAll("figure.article-inline-image").forEach(fig => {
     fig.setAttribute("contenteditable", "false");
     const imgEl = fig.querySelector("img");
@@ -754,9 +755,20 @@ function decorateInlineFigures() {
   });
 }
 
+let wrRestoreRange = null;
 function execFormat(cmd) {
   if (!richEditor) return;
   richEditor.focus();
+  // Coming from the Add-a-block menu: put the cursor back exactly where it was
+  if (wrRestoreRange) {
+    try {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(wrRestoreRange.cloneRange());
+      savedRange = wrRestoreRange.cloneRange();
+    } catch {}
+    wrRestoreRange = null;
+  }
 
   switch (cmd) {
     case "undo":
@@ -846,6 +858,12 @@ function execFormat(cmd) {
     }
     case "insertInlinePhoto":
       openPhotoSheet();
+      break;
+    case "photoQuote":
+      openPhotoSheet("quote");
+      break;
+    case "gallery":
+      openGalleryPicker();
       break;
     case "clear":
       document.execCommand("removeFormat");
@@ -1532,16 +1550,16 @@ function renderGallery() {
     item.innerHTML = `
       <div class="gallery-thumb-wrap">
         <img src="${esc(imgObj.url)}" class="gallery-thumb" alt="Photo ${idx + 1}">
-        ${idx === 0 ? '<span class="gallery-cover-badge">★ Main Cover</span>' : ''}
+        ${idx === 0 ? '<span class="gallery-cover-badge">★ Cover</span>' : ''}
       </div>
       <div class="gallery-caption-wrap">
-        <input type="text" class="gallery-caption-input" placeholder="Photo Caption (e.g. The victims watching shelters burn...)" value="${esc(imgObj.caption || '')}" data-caption-idx="${idx}">
-        <input type="text" class="gallery-credit-input" placeholder="Credit (e.g. Photo by Ro Harez Khan)..." value="${esc(imgObj.credit || '')}" data-credit-idx="${idx}">
+        <input type="text" class="gallery-caption-input" placeholder="Caption (what is in the photo?)" value="${esc(imgObj.caption || '')}" data-caption-idx="${idx}">
+        <input type="text" class="gallery-credit-input" placeholder="Photo by (optional)" value="${esc(imgObj.credit || '')}" data-credit-idx="${idx}">
       </div>
       <div class="gallery-item-actions">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${idx !== 0 ? `<button type="button" class="gallery-btn" data-act="make-cover" data-idx="${idx}">Set Cover</button>` : '<span></span>'}
-          <button type="button" class="gallery-btn gallery-btn-insert" data-act="insert-body" data-idx="${idx}" title="Insert this photo directly into your article text at cursor">📷 Insert in Body</button>
+          ${idx !== 0 ? `<button type="button" class="gallery-btn" data-act="make-cover" data-idx="${idx}">Make cover</button>` : '<span></span>'}
+          <button type="button" class="gallery-btn gallery-btn-insert" data-act="insert-body" data-idx="${idx}" title="Put this photo in your story where your cursor is">Put in story</button>
         </div>
         <div style="display:flex;gap:4px;">
           ${idx > 0 ? `<button type="button" class="gallery-btn" data-act="move-left" data-idx="${idx}" title="Move left">←</button>` : ''}
@@ -3068,6 +3086,7 @@ function showUploadStatus(msg, type) {
 // ─── Quick photo sheet: add a photo exactly where you are writing ───
 let wrSheet = null;
 let wrSheetFile = null;
+let wrSheetMode = "photo";
 
 function cursorSpotText() {
   if (!richEditor || !savedRange || !richEditor.contains(savedRange.commonAncestorContainer)) return null;
@@ -3127,7 +3146,9 @@ function buildPhotoSheet() {
     const file = wrSheetFile.files && wrSheetFile.files[0];
     wrSheetFile.value = "";
     closePhotoSheet();
-    if (file) await addPhotoFileAtCursor(file);
+    if (!file) return;
+    if (wrSheetMode === "quote") await addPhotoQuoteFile(file);
+    else await addPhotoFileAtCursor(file);
   });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && wrSheet && !wrSheet.hidden) closePhotoSheet();
@@ -3136,10 +3157,13 @@ function buildPhotoSheet() {
   return wrap;
 }
 
-function openPhotoSheet() {
+function openPhotoSheet(mode) {
   if (!richEditor) return;
   saveEditorSelection();
+  wrSheetMode = mode === "quote" ? "quote" : "photo";
   const sheet = buildPhotoSheet();
+  sheet.querySelector("#wr-sheet-title").textContent = wrSheetMode === "quote" ? "Add a photo with a quote" : "Add a photo";
+  sheet.querySelector(".wr-sheet-more").hidden = wrSheetMode === "quote";
   const where = sheet.querySelector(".wr-sheet-where");
   const spot = cursorSpotText();
   if (spot && spot.kind === "after") {
@@ -3149,7 +3173,7 @@ function openPhotoSheet() {
   } else if (spot) {
     where.textContent = "It goes on the empty line where your cursor is.";
   } else {
-    where.innerHTML = `It goes at the end of the story. <span>To pick the spot, close this, tap in your text, then tap 📷 again.</span>`;
+    where.innerHTML = `It goes at the end of the story. <span>To pick the spot, close this, tap in your text, then tap ＋ Add again.</span>`;
   }
 
   const gal = sheet.querySelector(".wr-sheet-gallery");
@@ -3163,7 +3187,9 @@ function openPhotoSheet() {
     b.addEventListener("click", () => {
       const im = imgs[parseInt(b.dataset.i, 10)];
       closePhotoSheet();
-      if (im) placePhotoAtCursor(im.url, im.caption || "", im.credit || "");
+      if (!im) return;
+      if (wrSheetMode === "quote") insertPhotoQuote(im.url);
+      else placePhotoAtCursor(im.url, im.caption || "", im.credit || "");
     });
   });
 
@@ -3239,6 +3265,207 @@ async function addPhotoFileAtCursor(file) {
   }
 }
 
+function buildPhotoQuoteHTML(url) {
+  return `<figure class="photo-quote"><img src="${esc(url)}" alt="" /><blockquote><p><span data-wr-fill>Type the quote here</span></p><cite>Name, place</cite></blockquote></figure><p><br></p>`;
+}
+
+function insertPhotoQuote(url) {
+  if (!richEditor || !url) return;
+  insertHTMLAtCursor(buildPhotoQuoteHTML(url), true);
+  decorateInlineFigures();
+  selectFillText();
+  syncHidden();
+  saveDraft();
+  showUploadStatus("✓ Photo with quote added. Type the quote, then the name.", "success");
+}
+
+async function addPhotoQuoteFile(file) {
+  if (!richEditor || !file) return;
+  const keep = savedRange ? savedRange.cloneRange() : null;
+  showUploadStatus("↑ Uploading photo…", "loading");
+  try {
+    const url = await uploadSingleInlineFile(file);
+    if (!url) throw new Error("Upload failed");
+    if (keep) savedRange = keep;
+    insertPhotoQuote(url);
+  } catch (err) {
+    showUploadStatus("✗ " + (err.message || "Photo upload failed. Please try again."), "error");
+  }
+}
+
+// Gallery block: several photos side by side, right where the cursor is
+let wrGalleryFile = null;
+function openGalleryPicker() {
+  if (!richEditor) return;
+  saveEditorSelection();
+  if (!wrGalleryFile) {
+    wrGalleryFile = document.createElement("input");
+    wrGalleryFile.type = "file";
+    wrGalleryFile.accept = "image/*";
+    wrGalleryFile.multiple = true;
+    wrGalleryFile.hidden = true;
+    document.body.appendChild(wrGalleryFile);
+    wrGalleryFile.addEventListener("change", async () => {
+      const files = Array.from(wrGalleryFile.files || []).slice(0, 12);
+      wrGalleryFile.value = "";
+      if (files.length) await addGalleryFiles(files);
+    });
+  }
+  saveDraft(true);
+  wrGalleryFile.click();
+}
+
+async function addGalleryFiles(files) {
+  const tempId = "gal-" + Date.now();
+  const previews = files.map(f => { try { return URL.createObjectURL(f); } catch { return ""; } });
+  const n = Math.min(files.length, 4);
+  insertHTMLAtCursor(`<figure class="photo-grid cols-${n}" contenteditable="false" data-uploading="${tempId}">${previews.map(u => `<img src="${esc(u || "data:,")}" alt="" />`).join("")}<figcaption contenteditable="true"></figcaption><div class="wr-upload-badge">Uploading ${files.length} photo${files.length > 1 ? "s" : ""}…</div></figure>`, true);
+  showUploadStatus(`↑ Uploading ${files.length} photo${files.length > 1 ? "s" : ""}…`, "loading");
+  const urls = [];
+  for (const f of files) {
+    try { const u = await uploadSingleInlineFile(f); if (u) urls.push(u); } catch {}
+  }
+  const fig = richEditor.querySelector(`figure[data-uploading="${tempId}"]`);
+  previews.forEach(u => { if (u) setTimeout(() => { try { URL.revokeObjectURL(u); } catch {} }, 4000); });
+  if (!fig) return;
+  if (!urls.length) {
+    fig.remove(); syncHidden(); saveDraft();
+    showUploadStatus("✗ The photos did not upload. Please try again.", "error");
+    return;
+  }
+  fig.className = `photo-grid cols-${Math.min(urls.length, 4)}`;
+  fig.removeAttribute("data-uploading");
+  fig.querySelectorAll("img").forEach(im => im.remove());
+  const cap = fig.querySelector("figcaption");
+  urls.forEach(u => {
+    const im = document.createElement("img");
+    im.src = u; im.alt = "";
+    fig.insertBefore(im, cap);
+  });
+  const badge = fig.querySelector(".wr-upload-badge"); if (badge) badge.remove();
+  if (cap) cap.setAttribute("data-placeholder", "Add a caption (optional)");
+  decorateInlineFigures();
+  syncHidden(); saveDraft();
+  showUploadStatus(`✓ Gallery added with ${urls.length} photo${urls.length > 1 ? "s" : ""}.`, "success");
+  try { fig.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+}
+
+// A small Remove button on gallery and photo-with-quote blocks
+function decorateExtraBlocks() {
+  if (!richEditor) return;
+  richEditor.querySelectorAll("figure.photo-grid, figure.photo-quote").forEach(fig => {
+    if (fig.hasAttribute("data-uploading") || fig.querySelector(".inline-fig-controls")) return;
+    const bar = document.createElement("div");
+    bar.className = "inline-fig-controls wr-block-controls";
+    bar.setAttribute("contenteditable", "false");
+    bar.innerHTML = `<button type="button" class="ifc-btn ifc-remove-block" title="Remove this block">✕ Remove</button>`;
+    bar.querySelector("button").addEventListener("click", e => {
+      e.preventDefault();
+      if (!confirm("Remove this block from your story?")) return;
+      fig.remove(); syncHidden(); saveDraft();
+    });
+    fig.insertBefore(bar, fig.firstChild);
+  });
+}
+
+// One simple "＋ Add" menu for everything that goes inside the story
+let wrAddSheet = null;
+const WR_ICON = {
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>',
+  gallery: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.8"/><rect x="13" y="3" width="8" height="8" rx="1.8"/><rect x="3" y="13" width="8" height="8" rx="1.8"/><rect x="13" y="13" width="8" height="8" rx="1.8"/></svg>',
+  photoQuote: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="9" height="14" rx="2"/><path d="M15 9h6M15 13h6M15 17h4"/></svg>',
+  quote: '<svg viewBox="0 0 24 24"><path d="M9 7H5.5A1.5 1.5 0 0 0 4 8.5V12h5V7zM9 12c0 3-1.5 4.5-4 5M20 7h-3.5A1.5 1.5 0 0 0 15 8.5V12h5V7zM20 12c0 3-1.5 4.5-4 5"/></svg>',
+  bigQuote: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 18h16M8 10h8M8 14h8"/></svg>',
+  witness: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>',
+  heading: '<svg viewBox="0 0 24 24"><path d="M6 5v14M18 5v14M6 12h12"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><circle cx="5" cy="7" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="5" cy="17" r="1.2"/><path d="M9 7h11M9 12h11M9 17h11"/></svg>',
+  divider: '<svg viewBox="0 0 24 24"><path d="M3 12h18M7 7h10M7 17h10" stroke-dasharray="0"/></svg>'
+};
+const WR_ADD_GROUPS = [
+  { title: "Photos", items: [
+    { cmd: "insertInlinePhoto", icon: "image", name: "Image", hint: "One photo with a caption" },
+    { cmd: "gallery", icon: "gallery", name: "Gallery", hint: "Several photos side by side" },
+    { cmd: "photoQuote", icon: "photoQuote", name: "Photo with quote", hint: "A person's photo beside their words" }
+  ]},
+  { title: "Quotes", items: [
+    { cmd: "storyQuote", icon: "quote", name: "Quote", hint: "Someone's words, with their name" },
+    { cmd: "pullquote", icon: "bigQuote", name: "Big quote", hint: "One strong line, shown large" },
+    { cmd: "testimony", icon: "witness", name: "Eyewitness account", hint: "A first-hand report in a box" }
+  ]},
+  { title: "Text", items: [
+    { cmd: "h2", icon: "heading", name: "Heading", hint: "Starts a new part of the story" },
+    { cmd: "ul", icon: "list", name: "List", hint: "Points with bullets" },
+    { cmd: "hr", icon: "divider", name: "Divider", hint: "A line between parts" }
+  ]}
+];
+
+function buildAddSheet() {
+  if (wrAddSheet) return wrAddSheet;
+  const wrap = document.createElement("div");
+  wrap.className = "wr-sheet-backdrop wr-add-backdrop";
+  wrap.hidden = true;
+  wrap.innerHTML = `
+    <div class="wr-sheet wr-add-sheet" role="dialog" aria-modal="true" aria-labelledby="wr-add-title">
+      <div class="wr-sheet-grip" aria-hidden="true"></div>
+      <h3 id="wr-add-title">Add a block</h3>
+      <p class="wr-sheet-where">It goes where your cursor is.</p>
+      ${WR_ADD_GROUPS.map(g => `<div class="wr-add-group"><div class="wr-add-group-title">${g.title}</div><div class="wr-add-grid">
+        ${g.items.map(it => `<button type="button" class="wr-add-item" data-add="${it.cmd}"><span class="wr-add-icon" aria-hidden="true">${WR_ICON[it.icon]}</span><span class="wr-add-text"><strong>${it.name}</strong><small>${it.hint}</small></span></button>`).join("")}
+      </div></div>`).join("")}
+      <div class="wr-sheet-row"><button type="button" class="wr-sheet-cancel">Cancel</button></div>
+    </div>`;
+  document.body.appendChild(wrap);
+  wrap.addEventListener("click", e => { if (e.target === wrap) closeAddSheet(); });
+  wrap.querySelector(".wr-sheet-cancel").addEventListener("click", closeAddSheet);
+  wrap.querySelectorAll(".wr-add-item").forEach(b => {
+    b.addEventListener("click", () => {
+      const cmd = b.dataset.add;
+      const keep = savedRange ? savedRange.cloneRange() : null;
+      closeAddSheet();
+      if (keep) {
+        savedRange = keep;
+        wrRestoreRange = keep.cloneRange();
+        try { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(keep.cloneRange()); } catch {}
+      }
+      execFormat(cmd);
+    });
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && wrAddSheet && !wrAddSheet.hidden) closeAddSheet();
+  });
+  wrAddSheet = wrap;
+  return wrap;
+}
+
+function openAddSheet() {
+  if (!richEditor) return;
+  saveEditorSelection();
+  const sheet = buildAddSheet();
+  const where = sheet.querySelector(".wr-sheet-where");
+  const spot = cursorSpotText();
+  if (spot && spot.kind === "after") where.innerHTML = `It goes right after: <q>${esc(spot.text)}</q>`;
+  else if (spot && spot.kind === "before") where.innerHTML = `It goes right before: <q>${esc(spot.text)}</q>`;
+  else if (spot) where.textContent = "It goes on the empty line where your cursor is.";
+  else where.textContent = "It goes at the end of the story. To pick another spot, tap in your text first.";
+  sheet.hidden = false;
+  document.body.classList.add("wr-sheet-open");
+  requestAnimationFrame(() => sheet.classList.add("is-open"));
+}
+
+function closeAddSheet() {
+  if (!wrAddSheet) return;
+  wrAddSheet.classList.remove("is-open");
+  wrAddSheet.hidden = true;
+  document.body.classList.remove("wr-sheet-open");
+}
+
+(function wireAddButton() {
+  const btn = document.getElementById("wr-add-btn");
+  if (!btn) return;
+  btn.addEventListener("pointerdown", e => { saveEditorSelection(); if (e.pointerType !== "touch") e.preventDefault(); });
+  btn.addEventListener("click", e => { e.preventDefault(); openAddSheet(); });
+})();
+
 // While typing on a phone the keyboard leaves little room, so the sticky
 // Publish bar and the Photo button step aside and never cover your words.
 (function keepTypingVisible() {
@@ -3265,10 +3492,10 @@ async function addPhotoFileAtCursor(file) {
   const fab = document.createElement("button");
   fab.type = "button";
   fab.className = "wr-photo-fab";
-  fab.setAttribute("aria-label", "Add a photo where your cursor is");
-  fab.innerHTML = `<span aria-hidden="true">📷</span><span class="wr-photo-fab-text">Photo</span>`;
+  fab.setAttribute("aria-label", "Add a photo, quote or heading where your cursor is");
+  fab.innerHTML = `<span aria-hidden="true">＋</span><span class="wr-photo-fab-text">Add</span>`;
   fab.addEventListener("pointerdown", e => { saveEditorSelection(); if (e.pointerType !== "touch") e.preventDefault(); });
-  fab.addEventListener("click", e => { e.preventDefault(); openPhotoSheet(); });
+  fab.addEventListener("click", e => { e.preventDefault(); openAddSheet(); });
   document.body.appendChild(fab);
   try { document.body.dataset.wrPanel = currentPanel; } catch {}
   // Only show it while the story box is on screen, so it never covers Clear Form or other buttons

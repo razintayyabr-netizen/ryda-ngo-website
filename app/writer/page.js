@@ -1,6 +1,7 @@
 import Script from 'next/script';
 import BlobUploadBridge from './BlobUploadBridge';
 import './writer.css';
+import './writer-light.css';
 
 export const metadata = {
   title: 'RYDA Writer Panel — Publish News, Stories & Updates',
@@ -149,15 +150,121 @@ const rawHTML = `
           <form class="editor-form" id="post-form" novalidate>
 
             <div class="field-group">
-              <label for="f-title">Headline / Title <span class="req">*</span></label>
+              <label for="f-title">Headline <span class="req">*</span></label>
               <input id="f-title" name="title" type="text" maxlength="150"
-                placeholder="Powerful, descriptive headline (required)" required>
-              <span class="field-hint">E.g., At 12, Shohida Carries the Memory of Tula Toli Massacre. Max 150 characters.</span>
+                placeholder="What is the story about?" required>
+              <span class="field-hint">For example: At 12, Shohida carries the memory of Tula Toli.</span>
+            </div>
+
+            <div class="field-group">
+              <label for="f-summary">Short summary <span class="req">*</span></label>
+              <textarea id="f-summary" name="summary" rows="3" maxlength="320"
+                placeholder="One or two sentences. This shows on the newsroom card." required></textarea>
+              <span class="field-hint char-count" data-max="320" data-field="f-summary">0 / 320</span>
+            </div>
+
+            <!-- Full story rich editor -->
+            <div class="field-group">
+              <div class="editor-header-flex">
+                <label for="f-content">Your story <span class="req">*</span></label>
+                <div class="editor-meta-pills">
+                  <span class="editor-stat-pill" id="editor-word-count">0 words · 1 min read</span>
+                  <span class="editor-save-pill" id="editor-save-status">Draft auto-saved</span>
+                  <button type="button" class="editor-sync-pill" id="sync-cloud-now-btn" title="Save draft to Cloud so you can continue on Desktop or Mobile">☁️ Sync to Cloud</button>
+                </div>
+              </div>
+              
+              <div class="editor-toolbar wr-simple-toolbar" role="toolbar" aria-label="Story tools">
+                <button type="button" class="wr-add-btn" id="wr-add-btn" title="Add a photo, quote, heading or divider where your cursor is">＋ Add</button>
+                <div class="tool-sep" aria-hidden="true"></div>
+                <button type="button" class="tool-btn" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+                <button type="button" class="tool-btn" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+                <button type="button" class="tool-btn" data-cmd="h2" title="Heading">Heading</button>
+                <button type="button" class="tool-btn" data-cmd="ul" title="Bullet list">&#8226; List</button>
+                <button type="button" class="tool-btn" data-cmd="link" title="Add a link">🔗 Link</button>
+                <div class="tool-sep" aria-hidden="true"></div>
+                <button type="button" class="tool-btn" data-cmd="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+                <button type="button" class="tool-btn" data-cmd="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+                <span class="wr-more-tools" hidden>
+                  <button type="button" class="tool-btn" data-cmd="underline" tabindex="-1">U</button>
+                  <button type="button" class="tool-btn" data-cmd="h3" tabindex="-1">H3</button>
+                  <button type="button" class="tool-btn" data-cmd="ol" tabindex="-1">1. List</button>
+                  <button type="button" class="tool-btn" data-cmd="hr" tabindex="-1">―</button>
+                  <button type="button" class="tool-btn" data-cmd="storyQuote" tabindex="-1">Quote</button>
+                  <button type="button" class="tool-btn" data-cmd="pullquote" tabindex="-1">Big quote</button>
+                  <button type="button" class="tool-btn" data-cmd="testimony" tabindex="-1">Testimony</button>
+                  <button type="button" class="tool-btn" data-cmd="insertInlinePhoto" tabindex="-1">Photo</button>
+                  <button type="button" class="tool-btn" data-cmd="clear" tabindex="-1">Clear</button>
+                </span>
+              </div>
+
+              <div id="f-content"
+                class="rich-editor"
+                contenteditable="true"
+                role="textbox"
+                aria-multiline="true"
+                aria-label="Full story content"
+                data-placeholder="Start writing your story here. To add a photo or a quote in the middle, tap where it should go, then tap ＋ Add."></div>
+              <div class="editor-inline-tip" hidden>
+                <span>💡 <strong>Photo tip:</strong> Tap anywhere in your text (even mid-paragraph) and tap <strong>📷 Add Photo Here</strong>, or tap below:</span>
+                <button type="button" class="btn btn-outline btn-sm quick-photo-insert-btn" id="quick-add-photo-btn">📷 Insert Photo in Middle of Text</button>
+              </div>
+              <textarea id="f-content-hidden" name="content" style="display:none"></textarea>
+            </div>
+
+            <!-- Photos & Cover Upload Area -->
+            <div class="field-group">
+              <label>Photos</label>
+              
+              <!-- Drag and drop zone -->
+              <div class="upload-dropzone" id="upload-dropzone">
+                <input id="f-image-file" type="file" accept="image/*" multiple class="dropzone-file-overlay" aria-label="Upload photos">
+                <div class="dropzone-inner">
+                  <div class="dropzone-icon">
+                    <svg viewBox="0 0 24 24" fill="none" width="36" height="36">
+                      <path d="M7 16C4.79086 16 3 14.2091 3 12C3 9.94474 4.54774 8.25049 6.55018 8.03223C7.03759 5.16781 9.51797 3 12.5 3C15.9065 3 18.7303 5.67073 18.9834 9.04351C20.7309 9.53931 22 11.1278 22 13C22 15.2091 20.2091 17 18 17H17" stroke="#0FA693" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M12 12V21M12 12L8.5 15.5M12 12L15.5 15.5" stroke="#0FA693" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <div class="dropzone-text">
+                    <strong>Add photos</strong>
+                  </div>
+                  <span class="dropzone-hint">The first photo is the cover. Big phone photos are made smaller for you.</span>
+                </div>
+              </div>
+
+              <!-- URL input fallback -->
+              <details class="wr-url-details">
+                <summary>Add a photo from a web link</summary>
+                <div class="image-url-row">
+                  <input id="f-image-url-input" type="url" placeholder="Paste the photo link (https://...)">
+                  <button type="button" class="btn btn-outline btn-sm" id="add-url-btn">Add</button>
+                </div>
+              </details>
+
+              <input id="f-image" name="featured_image" type="hidden">
+              <div class="upload-status" id="upload-status" hidden></div>
+              
+              <!-- Multi-photo gallery manager -->
+              <div class="gallery-manager" id="gallery-manager">
+                <div class="gallery-manager-header">
+                  <div>
+                    <span class="gallery-count" id="gallery-count">0 photos added</span>
+                    <span class="field-hint" style="display:block;margin-top:2px;">The first photo is the cover. Tap <strong>Put in story</strong> to place a photo where your cursor is.</span>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-sm" id="auto-place-photos-btn" title="Automatically insert all additional gallery photos evenly between paragraphs of your story" hidden>
+                    Spread photos through story
+                  </button>
+                </div>
+                <div class="gallery-grid" id="gallery-grid">
+                  <div class="gallery-empty" id="gallery-empty">No photos yet.</div>
+                </div>
+              </div>
             </div>
 
             <div class="field-row">
               <div class="field-group">
-                <label for="f-category">Category <span class="req">*</span></label>
+                <label for="f-category">Section <span class="req">*</span></label>
                 <select id="f-category" name="category">
                   <option value="Stories">Stories / Human Stories</option>
                   <option value="Reports">Reports &amp; Documentation</option>
@@ -176,139 +283,27 @@ const rawHTML = `
                 </select>
               </div>
               <div class="field-group">
-                <label for="f-author">Author / Byline</label>
+                <label for="f-author">Written by</label>
                 <input id="f-author" name="author" type="text" maxlength="80"
                   placeholder="E.g. Ro Asma, Nur Hossain, or RYDA Team" value="RYDA Team">
               </div>
             </div>
 
             <div class="field-group">
-              <label for="f-summary">Summary / Excerpt <span class="req">*</span></label>
-              <textarea id="f-summary" name="summary" rows="3" maxlength="320"
-                placeholder="A compelling 1-2 sentence lead summary shown on newsroom cards and search previews..." required></textarea>
-              <span class="field-hint char-count" data-max="320" data-field="f-summary">0 / 320</span>
-            </div>
-
-            <!-- Full story rich editor -->
-            <div class="field-group">
-              <div class="editor-header-flex">
-                <label for="f-content">Full Story Body <span class="req">*</span></label>
-                <div class="editor-meta-pills">
-                  <span class="editor-stat-pill" id="editor-word-count">0 words · 1 min read</span>
-                  <span class="editor-save-pill" id="editor-save-status">Draft auto-saved</span>
-                  <button type="button" class="editor-sync-pill" id="sync-cloud-now-btn" title="Save draft to Cloud so you can continue on Desktop or Mobile">☁️ Sync to Cloud</button>
-                </div>
-              </div>
-              
-              <div class="editor-toolbar" role="toolbar" aria-label="Text formatting">
-                <button type="button" class="tool-btn" data-cmd="undo" title="Undo (Ctrl+Z)">↶</button>
-                <button type="button" class="tool-btn" data-cmd="redo" title="Redo (Ctrl+Y)">↷</button>
-                <div class="tool-sep" aria-hidden="true"></div>
-                <button type="button" class="tool-btn" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
-                <button type="button" class="tool-btn" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-                <button type="button" class="tool-btn" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
-                <button type="button" class="tool-btn" data-cmd="link" title="Insert or Edit Hyperlink">🔗 Link</button>
-                <div class="tool-sep" aria-hidden="true"></div>
-                <button type="button" class="tool-btn" data-cmd="h2" title="Section Heading (H2)">H2</button>
-                <button type="button" class="tool-btn" data-cmd="h3" title="Sub-Heading (H3)">H3</button>
-                <div class="tool-sep" aria-hidden="true"></div>
-                <button type="button" class="tool-btn" data-cmd="ul" title="Bullet list">&#8226; List</button>
-                <button type="button" class="tool-btn" data-cmd="ol" title="Numbered list">1. List</button>
-                <button type="button" class="tool-btn" data-cmd="hr" title="Insert Section Divider">―</button>
-                <div class="tool-sep" aria-hidden="true"></div>
-                
-                <!-- World-class quotation buttons -->
-                <button type="button" class="tool-btn tool-quote-btn" data-cmd="storyQuote" title="Insert Highlighted Story Quote with Speaker Citation">
-                  🗣️ Story Quote
-                </button>
-                <button type="button" class="tool-btn tool-quote-btn" data-cmd="pullquote" title="Insert Centered Editorial Pullquote">
-                  📌 Pullquote
-                </button>
-                <button type="button" class="tool-btn tool-quote-btn" data-cmd="testimony" title="Insert Eyewitness Testimony Dispatch Box">
-                  ⚡ Testimony
-                </button>
-                
-                <div class="tool-sep" aria-hidden="true"></div>
-                <button type="button" class="tool-btn tool-photo-btn" data-cmd="insertInlinePhoto" title="Insert an inline photo with caption anywhere in your story (even mid-paragraph)">
-                  📷 Add Photo Here
-                </button>
-                <button type="button" class="tool-btn tool-clear" title="Clear formatting" data-cmd="clear">Clear</button>
-              </div>
-
-              <div id="f-content"
-                class="rich-editor"
-                contenteditable="true"
-                role="textbox"
-                aria-multiline="true"
-                aria-label="Full story content"
-                data-placeholder="Write your article or human story here. Place your cursor anywhere — even in the middle of a paragraph — and click '📷 Add Photo Here' (or paste/drag an image) to insert a photo with caption right there..."></div>
-              <div class="editor-inline-tip">
-                <span>💡 <strong>Photo tip:</strong> Tap anywhere in your text (even mid-paragraph) and tap <strong>📷 Add Photo Here</strong>, or tap below:</span>
-                <button type="button" class="btn btn-outline btn-sm quick-photo-insert-btn" id="quick-add-photo-btn">📷 Insert Photo in Middle of Text</button>
-              </div>
-              <textarea id="f-content-hidden" name="content" style="display:none"></textarea>
-            </div>
-
-            <!-- Photos & Cover Upload Area -->
-            <div class="field-group">
-              <label>Article Photography &amp; Cover Images</label>
-              
-              <!-- Drag and drop zone -->
-              <div class="upload-dropzone" id="upload-dropzone">
-                <input id="f-image-file" type="file" accept="image/*" multiple class="dropzone-file-overlay" aria-label="Upload photos">
-                <div class="dropzone-inner">
-                  <div class="dropzone-icon">
-                    <svg viewBox="0 0 24 24" fill="none" width="36" height="36">
-                      <path d="M7 16C4.79086 16 3 14.2091 3 12C3 9.94474 4.54774 8.25049 6.55018 8.03223C7.03759 5.16781 9.51797 3 12.5 3C15.9065 3 18.7303 5.67073 18.9834 9.04351C20.7309 9.53931 22 11.1278 22 13C22 15.2091 20.2091 17 18 17H17" stroke="#0FA693" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                      <path d="M12 12V21M12 12L8.5 15.5M12 12L15.5 15.5" stroke="#0FA693" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                  </div>
-                  <div class="dropzone-text">
-                    <strong>Tap to select or Drag &amp; Drop photos</strong>
-                  </div>
-                  <span class="dropzone-hint">Supports phone camera &amp; gallery photos up to 25MB (automatically optimized to crisp HD without cropping).</span>
-                </div>
-              </div>
-
-              <!-- URL input fallback -->
-              <div class="image-url-row">
-                <input id="f-image-url-input" type="url" placeholder="Or paste direct image URL (https://...) and click Add">
-                <button type="button" class="btn btn-outline btn-sm" id="add-url-btn">Add Image URL</button>
-              </div>
-
-              <input id="f-image" name="featured_image" type="hidden">
-              <div class="upload-status" id="upload-status" hidden></div>
-              
-              <!-- Multi-photo gallery manager -->
-              <div class="gallery-manager" id="gallery-manager">
-                <div class="gallery-manager-header">
-                  <div>
-                    <span class="gallery-count" id="gallery-count">0 photos added</span>
-                    <span class="field-hint" style="display:block;margin-top:2px;">The first photo is the cover. Tap <strong>📷 Insert in Body</strong> on a photo to put it in your story. With 2 or more photos, <strong>✨ Place All Photos Evenly</strong> spreads the rest through your story.</span>
-                  </div>
-                  <button type="button" class="btn btn-outline btn-sm" id="auto-place-photos-btn" title="Automatically insert all additional gallery photos evenly between paragraphs of your story" hidden>
-                    ✨ Place All Photos Evenly
-                  </button>
-                </div>
-                <div class="gallery-grid" id="gallery-grid">
-                  <div class="gallery-empty" id="gallery-empty">No photos added yet. Upload or paste URLs above.</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="field-group">
-              <label for="f-tags">Tags</label>
+              <label for="f-tags">Tags <span class="wr-optional">optional</span></label>
               <input id="f-tags" name="tags" type="text"
-                placeholder="Rohingya, Human Rights, Education, Cox's Bazar (comma or #hashtag separated)">
-              <span class="field-hint">Keywords for Google SEO &amp; article tags (e.g. Education, Rohingya Refugees, Human Rights).</span>
+                placeholder="Rohingya, Education, Cox's Bazar">
+              <span class="field-hint">Separate with commas.</span>
             </div>
 
-            <!-- SEO & Google Search Preview (Rank Math-Style) -->
+            <!-- Google search settings: optional, filled in automatically -->
+            <details class="wr-advanced">
+              <summary><span>Google search settings</span><small>Optional. Already filled in for you.</small></summary>
             <div class="seo-panel-box" id="seo-panel-box">
               <div class="seo-panel-head">
                 <div>
-                  <h3>🔍 SEO &amp; Google Search Preview</h3>
-                  <p>Clean URL permalink, meta tags, social preview, and Google News schema — automatically optimized for every article.</p>
+                  <h3>How it looks on Google</h3>
+                  <p>You can leave this as it is. It fills itself from your headline and summary.</p>
                 </div>
                 <span class="seo-score-pill" id="seo-score-pill">SEO: Good</span>
               </div>
@@ -328,14 +323,14 @@ const rawHTML = `
               <div class="seo-fields-grid">
                 <div class="field-group">
                   <div class="seo-label-row">
-                    <label for="f-slug">Clean SEO URL Permalink</label>
-                    <button type="button" class="seo-mini-btn" id="seo-auto-slug-btn" title="Regenerate clean SEO slug from Headline">↻ Auto from Headline</button>
+                    <label for="f-slug">Web address</label>
+                    <button type="button" class="seo-mini-btn" id="seo-auto-slug-btn" title="Regenerate clean SEO slug from Headline">↻ From headline</button>
                   </div>
                   <div class="seo-slug-input-wrap">
                     <span class="seo-slug-prefix">rydarohingya.org/</span>
                     <input id="f-slug" name="slug" type="text" maxlength="160" placeholder="clean-article-url-from-title">
                   </div>
-                  <span class="field-hint">Auto-generated cleanly from your headline (no random IDs).</span>
+                  
                 </div>
 
                 <div class="field-row">
@@ -345,7 +340,7 @@ const rawHTML = `
                       placeholder="e.g. Rohingya students education">
                   </div>
                   <div class="field-group">
-                    <label for="f-seo-title">Custom SEO Title <span style="font-weight:400;opacity:0.7;">(Optional)</span></label>
+                    <label for="f-seo-title">Google title <span style="font-weight:400;opacity:0.7;">(Optional)</span></label>
                     <input id="f-seo-title" name="seoTitle" type="text" maxlength="150"
                       placeholder="Defaults cleanly to your Headline">
                   </div>
@@ -353,7 +348,7 @@ const rawHTML = `
 
                 <div class="field-group">
                   <div class="seo-label-row">
-                    <label for="f-seo-description">Custom Meta Description <span style="font-weight:400;opacity:0.7;">(Optional)</span></label>
+                    <label for="f-seo-description">Google description <span style="font-weight:400;opacity:0.7;">(Optional)</span></label>
                     <span class="field-hint char-count" id="seo-desc-count">0 / 160</span>
                   </div>
                   <textarea id="f-seo-description" name="seoDescription" rows="2" maxlength="200"
@@ -363,10 +358,11 @@ const rawHTML = `
 
               <div class="seo-checklist" id="seo-checklist"></div>
             </div>
+            </details>
 
             <!-- Preview toggle -->
             <div class="preview-toggle">
-              <button type="button" class="btn btn-outline" id="preview-btn">👁️ Preview Post</button>
+              <button type="button" class="btn btn-outline" id="preview-btn">👁️ Preview</button>
               <button type="button" class="btn btn-outline" id="preview-close" hidden>← Back to Editor</button>
             </div>
 
