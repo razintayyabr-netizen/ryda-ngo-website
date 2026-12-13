@@ -1,0 +1,68 @@
+/* ─── Phone menu: editorial, light and calm ───────────────── */
+.is-header.is-menu-open {
+  background: #FBFAF7 !important; border-bottom: 1px solid #ECE8DF !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.is-header.is-menu-open .is-logo-text { color: #0F1712 !important; }
+.is-header.is-menu-open .is-hamburger { color: #0F1712 !important; background: #F0EDE5 !important; }
+.is-header.is-menu-open .is-mobile-donate { opacity: 0; pointer-events: none; }
+
+.is-mobile-menu.mm {
+  display: block !important; inset: 0 !important; padding-top: 72px;
+  background: #FBFAF7 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  opacity: 0; visibility: hidden; transform: translateY(-8px);
+  transition: opacity .25s ease, transform .3s cubic-bezier(.2,.8,.2,1), visibility .25s;
+}
+.is-mobile-menu.mm.is-mobile-menu-open { opacity: 1; visibility: visible; transform: none; }
+.mm-inner { max-width: 560px; margin: 0 auto; padding: 22px 20px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; min-height: calc(100dvh - 72px); }
+.mm-kicker {
+  margin: 0 0 10px; font: 600 0.72rem Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #6B7A70;
+}
+.mm-list { display: flex; flex-direction: column; border-top: 1px solid #E7E3D9; }
+.mm-item {
+  display: flex; align-items: center; gap: 14px; padding: 15px 4px; border-bottom: 1px solid #E7E3D9;
+  color: #0F1712 !important; text-decoration: none;
+  opacity: 0; transform: translateY(6px);
+  transition: opacity .35s ease calc(var(--i) * 45ms + 60ms), transform .35s ease calc(var(--i) * 45ms + 60ms), background .15s;
+}
+.is-mobile-menu-open .mm-item, .is-mobile-menu-open .mm-cta, .is-mobile-menu-open .mm-foot { opacity: 1; transform: none; }
+.mm-item:active { background: #F3F0E8; }
+.mm-icon {
+  flex: none; width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+  background: #EAF2EC; color: #17552A;
+}
+.mm-icon svg, .mm-chev, .mm-donate svg, .mm-social svg {
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.mm-icon svg { width: 21px; height: 21px; }
+.mm-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mm-label { font: 600 1.42rem/1.15 Newsreader, Georgia, serif; letter-spacing: -0.01em; }
+.mm-desc { font: 400 0.85rem/1.35 Inter, system-ui, sans-serif; color: #5E6B63; }
+.mm-chev { flex: none; width: 18px; height: 18px; color: #A3ADA6; transition: transform .2s; }
+.mm-item:hover .mm-chev { transform: translateX(3px); color: #17552A; }
+.mm-item.active .mm-label { color: #17552A; }
+.mm-item.active .mm-icon { background: #17552A; color: #fff; }
+
+.mm-cta, .mm-foot { opacity: 0; transform: translateY(6px); transition: opacity .35s ease calc(var(--i) * 45ms + 60ms), transform .35s ease calc(var(--i) * 45ms + 60ms); }
+.mm-cta { margin-top: 24px; }
+.is-mobile-menu .mm-donate.is-mobile-donate-btn {
+  display: flex !important; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  height: 54px; margin: 0 !important; padding: 0 20px !important; border-radius: 14px !important;
+  background: #17552A !important; color: #fff !important; font: 600 1.02rem Inter, system-ui, sans-serif !important;
+  box-shadow: 0 8px 22px rgba(23,85,42,.22) !important; transform: none !important;
+}
+.mm-donate svg { width: 20px; height: 20px; }
+.is-mobile-menu .mm-donate:active { background: #10421F !important; }
+.mm-cta-note { margin: 10px 0 0; text-align: center; font: 400 0.84rem Inter, system-ui, sans-serif; color: #5E6B63; }
+.mm-foot { margin-top: auto; padding-top: 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mm-mail { font: 500 0.88rem Inter, system-ui, sans-serif; color: #17552A !important; text-decoration: none; }
+.mm-social { display: flex; gap: 8px; }
+.mm-social a {
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid #E1DCD0; display: inline-flex; align-items: center; justify-content: center; color: #1D2A22 !important;
+}
+.mm-social a:active { background: #F0EDE5; }
+.mm-social svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) {
+  .is-mobile-menu.mm, .mm-item, .mm-cta, .mm-foot { transition: none !important; }
+}
