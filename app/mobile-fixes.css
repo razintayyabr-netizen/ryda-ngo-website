@@ -1,0 +1,1 @@
+html{overflow-x: clip}img,video,iframe{max-width: 100%}@media (max-width: 768px){input,select,textarea{font-size: 16px}.is-contact-grid,.is-contact-form{min-width: 0}}@media (max-width: 480px){.nr-grid{grid-template-columns: minmax(0,1fr);padding: 0 16px;gap: 20px}}

@@ -1,19 +1,51 @@
-import Hero from '@/components/Hero';
-import Partners from '@/components/Partners';
-import StatsBand from '@/components/StatsBand';
-import DonateBand from '@/components/DonateBand';
+import Link from 'next/link';
 import Footer from '@/components/Footer';
-import ScrollReveal from '@/components/ScrollReveal';
 import ContactForm from '@/components/ContactForm';
 import BackToTop from '@/components/BackToTop';
-import Newsroom from '@/components/Newsroom';
-import Link from 'next/link';
+import LatestNews from '@/components/home/LatestNews';
+import './home.css';
 
 export const metadata = {
   alternates: {
     canonical: 'https://rydarohingya.org',
   },
 };
+
+// Refresh the server-rendered news list every 5 minutes.
+export const revalidate = 300;
+
+const BLOB = 'https://xybxt6fqk5j8sqes.public.blob.vercel-storage.com/ryda';
+const PHOTOS = {
+  hero: `${BLOB}/img-mwxx6g7z-5wzqg.jpg`,
+  about: `${BLOB}/img-mwxx8oxj-z8xrz.jpg`,
+  field: [
+    `${BLOB}/img-mwxxd8vk-53mz2.jpg`,
+    `${BLOB}/img-mwxxerue-dfifo.jpg`,
+    `${BLOB}/img-mwxxfv2e-xk3rz.jpg`,
+  ],
+};
+
+const stats = [
+  { n: '50+', label: 'Partner organizations' },
+  { n: '1,200+', label: 'People directly reached' },
+  { n: '10', label: 'Active programs' },
+  { n: '100%', label: 'Rohingya-led team' },
+];
+
+const partners = [
+  'UNHCR',
+  'Global Rights',
+  'Human Rights Watch',
+  'Amnesty International',
+  'Fortify Rights',
+];
+
+const pillars = [
+  { k: '01', t: 'Document', d: 'Record and verify human rights violations so the evidence is never lost.' },
+  { k: '02', t: 'Advocate', d: 'Carry Rohingya voices to national and international decision makers.' },
+  { k: '03', t: 'Lead', d: 'Train youths, girls and women to lead change in their own communities.' },
+  { k: '04', t: 'Respond', d: 'Deliver food, shelter, medical and psychosocial support in emergencies.' },
+];
 
 const values = [
   {
@@ -190,127 +222,167 @@ const programs = [
 
 export default function Home() {
   return (
-    <main>
-      <Hero />
-      <StatsBand />
-      <Partners />
-
-      {/* About RYDA */}
-      <section className="section is-about-ryda" id="about">
-        <div className="container">
-          <div className="section-header">
-            <span className="section-tag">About RYDA</span>
-            <h2>Who We Are</h2>
-          </div>
-          <div className="ryda-about-text">
-            <p>The Rohingya Youth Development Association (RYDA) is a civil society organization working exclusively for the Rohingya community. RYDA conducts comprehensive human rights advocacy, systematically documents and publicly reports violations including killings, arbitrary detention, sexual and gender-based violence, and restrictions on freedom of expression, association, and movement, and carries out in-depth research while engaging in international advocacy and global campaigns to ensure accountability.</p>
-            <p>RYDA actively promotes fundamental freedoms including freedom of expression, association, and movement even in the face of severe restrictions. The organization provides training, mentorship, and platforms for youth, girls, and women to organize, lead initiatives, and participate fully in decision-making.</p>
-            <p>Through its programs, RYDA strengthens community resilience, representation, empowerment, and protection of Rohingya rights and dignity at local, national, and international levels. The organization also provides emergency humanitarian support including food, shelter, medical care, and psychosocial assistance to vulnerable populations in refugee camps and other crisis-affected areas.</p>
-            <p>By combining human rights advocacy, documentation and reporting of violations, leadership development, research, community engagement, and humanitarian response, RYDA seeks to empower Rohingya youth, girls, and women to become responsible leaders who contribute to building a peaceful, just, and sustainable future for their Rohingya communities.</p>
+    <main className="hm">
+      {/* HERO */}
+      <section className="hm-hero" aria-labelledby="hm-hero-title">
+        <img className="hm-hero-img" src={PHOTOS.hero} alt="" fetchPriority="high" decoding="async" width="1600" height="1000" />
+        <div className="hm-hero-shade" aria-hidden="true"></div>
+        <div className="hm-wrap hm-hero-inner">
+          <span className="hm-badge">Rohingya-led · Cox&apos;s Bazar, Bangladesh</span>
+          <h1 id="hm-hero-title">Justice for the Rohingya, through evidence and action.</h1>
+          <p className="hm-hero-lead">
+            RYDA documents human rights violations, amplifies refugee voices, builds young leaders
+            and delivers humanitarian support where it matters most.
+          </p>
+          <div className="hm-actions">
+            <Link className="hm-btn hm-btn-primary" href="/#contact">Partner with us</Link>
+            <Link className="hm-btn hm-btn-ghost" href="/newsroom">Read our reports</Link>
           </div>
         </div>
-      </section>
-
-      {/* Values */}
-      <section className="section is-values" id="values">
-        <div className="container">
-          <div className="section-header">
-            <span className="section-tag">Core Values</span>
-            <h2>What We Stand For</h2>
-            <p>Our work is guided by core principles that keep us accountable to the communities we serve.</p>
-          </div>
-          <div className="is-values-grid">
-            {values.map((v, i) => (
-              <ScrollReveal key={i} delay={i * 80}>
-                <div className="is-value-card">
-                  <div className="is-value-icon">{v.icon}</div>
-                  <h3>{v.title}</h3>
-                  <p>{v.desc}</p>
-                </div>
-              </ScrollReveal>
+        <div className="hm-wrap">
+          <ul className="hm-stats" aria-label="RYDA at a glance">
+            {stats.map((s) => (
+              <li key={s.label}>
+                <strong>{s.n}</strong>
+                <span>{s.label}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
-      {/* Programs */}
-      <section className="section is-programs" id="programs">
-        <div className="container">
-          <div className="section-header">
-            <span className="section-tag">Programs & Activities</span>
-            <h2>Our Work</h2>
+      {/* PARTNERS */}
+      <section className="hm-partners" aria-label="Organizations we work with">
+        <div className="hm-wrap">
+          <p className="hm-partners-label">Working in collaboration with</p>
+          <ul className="hm-partners-list">
+            {partners.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        </div>
+      </section>
+
+      {/* ABOUT */}
+      <section className="hm-section" id="about" aria-labelledby="hm-about-title">
+        <div className="hm-wrap hm-split">
+          <figure className="hm-split-media">
+            <img src={PHOTOS.about} alt="Participants at a RYDA human rights training session" loading="lazy" decoding="async" width="900" height="700" />
+            <figcaption>Photo: RYDA</figcaption>
+          </figure>
+          <div className="hm-split-text">
+            <span className="hm-eyebrow">About RYDA</span>
+            <h2 id="hm-about-title">A Rohingya-led voice for rights, dignity and a fair future.</h2>
             <p>
-              From documentation to youth leadership, from advocacy to emergency relief — our programs
-              address the most pressing needs of Rohingya communities.
+              The Rohingya Youth Development Association (RYDA) is a civil society organization working
+              exclusively for the Rohingya community. We document and publicly report violations, carry out
+              research, and take part in international advocacy to push for accountability.
             </p>
+            <p>
+              We give youths, girls and women the training, mentorship and platforms to organize, lead and take
+              part in the decisions that shape their lives, and we respond with emergency aid when crises hit the camps.
+            </p>
+            <ul className="hm-pillars">
+              {pillars.map((p) => (
+                <li key={p.k}>
+                  <span className="hm-pillar-k">{p.k}</span>
+                  <div><h3>{p.t}</h3><p>{p.d}</p></div>
+                </li>
+              ))}
+            </ul>
+            <Link href="/about" className="hm-link-arrow">More about us <span aria-hidden="true">→</span></Link>
           </div>
-          <div className="is-programs-grid">
-            {programs.map((prog, i) => (
-              <ScrollReveal key={i} delay={i * 100}>
-                <div className="is-prog-card">
-                  <div className="is-prog-icon">{prog.icon}</div>
-                  <div className="is-prog-header">
-                    <h3>{prog.title}</h3>
-                  </div>
-                  <div className="is-prog-body">
-                    <span style={{ display: 'inline-block', background: 'rgba(136,14,79,0.08)', color: '#880e4f', fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', padding: '3px 10px', borderRadius: '999px', marginBottom: '12px' }}>
-                      {prog.tag}
-                    </span>
-                    <p>{prog.desc}</p>
-                  </div>
+        </div>
+      </section>
+
+      {/* PROGRAMS */}
+      <section className="hm-section hm-alt" id="programs" aria-labelledby="hm-prog-title">
+        <div className="hm-wrap">
+          <div className="hm-head">
+            <span className="hm-eyebrow">Programs</span>
+            <h2 id="hm-prog-title">Our work</h2>
+            <p>From documentation to youth leadership, from advocacy to emergency relief.</p>
+          </div>
+          <div className="hm-prog-grid">
+            {programs.map((prog) => (
+              <article className="hm-prog" key={prog.title}>
+                <div className="hm-prog-top">
+                  <span className="hm-prog-icon" aria-hidden="true">{prog.icon}</span>
+                  <span className="hm-chip">{prog.tag}</span>
                 </div>
-              </ScrollReveal>
+                <h3>{prog.title}</h3>
+                <p>{prog.desc}</p>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Newsroom & Stories */}
-      <Newsroom />
+      {/* NEWS (server-rendered) */}
+      <LatestNews />
+
+      {/* FIELD PHOTOS */}
+      <section className="hm-section hm-field" aria-labelledby="hm-field-title">
+        <div className="hm-wrap">
+          <div className="hm-head">
+            <span className="hm-eyebrow">In the field</span>
+            <h2 id="hm-field-title">Building knowledge, together</h2>
+            <p>Moments from RYDA&apos;s human rights trainings with young Rohingya leaders.</p>
+          </div>
+          <div className="hm-gallery">
+            {PHOTOS.field.map((src, i) => (
+              <figure key={src} className={i === 0 ? 'is-wide' : ''}>
+                <img src={src} alt="RYDA human rights training session" loading="lazy" decoding="async" width="800" height="600" />
+              </figure>
+            ))}
+          </div>
+          <p className="hm-credit">Photos: RYDA</p>
+        </div>
+      </section>
+
+      {/* VALUES */}
+      <section className="hm-section" id="values" aria-labelledby="hm-values-title">
+        <div className="hm-wrap">
+          <div className="hm-head">
+            <span className="hm-eyebrow">Core values</span>
+            <h2 id="hm-values-title">What we stand for</h2>
+          </div>
+          <div className="hm-values">
+            {values.map((v) => (
+              <div className="hm-value" key={v.title}>
+                <span className="hm-value-icon" aria-hidden="true">{v.icon}</span>
+                <h3>{v.title}</h3>
+                <p>{v.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* CTA */}
-      <section className="section is-cta">
-        <div className="container">
-          <h2>Join Our Mission</h2>
-          <p>
-            Stand with RYDA as we document violations, build youth leaders, and deliver humanitarian aid
-            to Rohingya communities in Cox&apos;s Bazar, Bangladesh.
-          </p>
-          <div className="is-cta-actions">
-            <Link className="is-btn-donate" href="https://donate.stripe.com" target="_blank" rel="noreferrer">
-              <svg viewBox="0 0 20 20" fill="none" width="16" height="16"><path d="M10 15V5M10 5L6.5 8.5M10 5L13.5 8.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-              Donate Now
-            </Link>
-            <Link className="is-btn-secondary" href="/#contact">Partner With Us</Link>
+      <section className="hm-cta" aria-labelledby="hm-cta-title">
+        <div className="hm-wrap hm-cta-inner">
+          <h2 id="hm-cta-title">Stand with Rohingya youth.</h2>
+          <p>Partner with RYDA, volunteer your skills, or help us tell the stories the world needs to hear.</p>
+          <div className="hm-actions">
+            <Link className="hm-btn hm-btn-primary" href="/#contact">Get in touch</Link>
+            <Link className="hm-btn hm-btn-ghost" href="/newsroom">Read the newsroom</Link>
           </div>
         </div>
       </section>
 
-      {/* Donate Band */}
-      <DonateBand />
-
-      {/* Contact */}
-      <section className="section is-contact" id="contact">
-        <div className="container">
-          <div className="section-header">
-            <h2>Get In Touch</h2>
-            <p>Whether you want to partner, volunteer, or simply learn more — we&apos;d love to hear from you.</p>
+      {/* CONTACT */}
+      <section className="hm-section is-contact" id="contact" aria-labelledby="hm-contact-title">
+        <div className="hm-wrap">
+          <div className="hm-head">
+            <span className="hm-eyebrow">Contact</span>
+            <h2 id="hm-contact-title">Get in touch</h2>
+            <p>Whether you want to partner, volunteer, or simply learn more, we&apos;d love to hear from you.</p>
           </div>
-          <div className="is-contact-grid">
-            <div className="is-contact-info">
-              <div className="is-contact-item">
-                <div className="is-contact-icon">📍</div>
-                <div><h4>Office</h4><p>Cox&apos;s Bazar, Bangladesh</p></div>
-              </div>
-              <div className="is-contact-item">
-                <div className="is-contact-icon">📧</div>
-                <div><h4>Email</h4><p>ryda.rohingya@gmail.com</p></div>
-              </div>
-              <div className="is-contact-item">
-                <div className="is-contact-icon">🌐</div>
-                <div><h4>Website</h4><p>rydarohingya.org</p></div>
-              </div>
-            </div>
+          <div className="hm-contact">
+            <ul className="hm-contact-info">
+              <li><span>Office</span>Cox&apos;s Bazar, Bangladesh</li>
+              <li><span>Email</span><a href="mailto:ryda.rohingya@gmail.com">ryda.rohingya@gmail.com</a></li>
+              <li><span>Website</span>rydarohingya.org</li>
+            </ul>
             <ContactForm />
           </div>
         </div>

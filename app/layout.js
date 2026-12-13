@@ -1,4 +1,5 @@
 import './globals.css';
+import './mobile-fixes.css';
 import Header from '@/components/Header';
 import CursorTracker from '@/components/CursorTracker';
 import ViewTracker from '@/components/ViewTracker';
